@@ -1,0 +1,113 @@
+import {
+  Column,
+  CreateDateColumn,
+  DeleteDateColumn,
+  Entity,
+  Index,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+
+import { UserRoleEnum } from '../enums/UserRole.enum';
+import { Session } from '../../session/entities/session.entity';
+
+@Entity('users')
+export class User {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Index({ unique: true })
+  @Column({
+    type: 'varchar',
+    length: 255,
+  })
+  email: string;
+
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    select: false,
+  })
+  password: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 100,
+  })
+  firstName: string;
+
+  @Column({
+    type: 'varchar',
+    length: 100,
+  })
+  lastName: string;
+
+  @Column({
+    type: 'enum',
+    enum: UserRoleEnum,
+    default: UserRoleEnum.USER,
+  })
+  role: UserRoleEnum;
+
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  avatar: string | null;
+
+  @Column({
+    type: 'boolean',
+    default: false,
+  })
+  emailVerified: boolean;
+
+  @Column({
+    type: 'timestamptz',
+    nullable: true,
+  })
+  emailVerifiedAt: Date | null;
+
+  @Index({ unique: true })
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  googleId: string | null;
+
+  @Index({ unique: true })
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  githubId: string | null;
+
+  @Column({
+    type: 'boolean',
+    default: true,
+  })
+  isActive: boolean;
+
+  @CreateDateColumn({
+    type: 'timestamptz',
+  })
+  createdAt: Date;
+
+  @UpdateDateColumn({
+    type: 'timestamptz',
+  })
+  updatedAt: Date;
+
+  @DeleteDateColumn({
+    type: 'timestamptz',
+    nullable: true,
+  })
+  deletedAt: Date | null;
+
+  @OneToMany(() => Session, (session) => session.user)
+  sessions: Session[];
+}

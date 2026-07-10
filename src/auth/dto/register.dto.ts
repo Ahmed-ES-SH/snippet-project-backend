@@ -1,0 +1,41 @@
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+export class RegisterDTO {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  @Matches(/^[A-Za-z\s'-]+$/, {
+    message:
+      'First name may only contain letters, spaces, apostrophes, and hyphens.',
+  })
+  firstName: string;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(100)
+  @Matches(/^[A-Za-z\s'-]+$/, {
+    message:
+      'Last name may only contain letters, spaces, apostrophes, and hyphens.',
+  })
+  lastName: string;
+
+  @IsEmail()
+  @MaxLength(255)
+  email: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  password: string;
+
+  @IsOptional()
+  @IsString()
+  avatar?: string;
+}
