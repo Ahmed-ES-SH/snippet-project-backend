@@ -2,6 +2,13 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { SessionController } from './session.controller';
 import { SessionService } from './session.service';
 
+///////////////////////////////////////////////////////////////////
+////////////////////// Session Controller Spec ///////////////////
+///////////////////////////////////////////////////////////////////
+// Unit tests for SessionController. Verifies controller
+// initialization and mocked SessionService integration.
+///////////////////////////////////////////////////////////////////
+
 describe('SessionController', () => {
   let controller: SessionController;
 

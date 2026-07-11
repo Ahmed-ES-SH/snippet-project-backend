@@ -1,6 +1,13 @@
 import { Controller } from '@nestjs/common';
 import { SessionService } from './session.service';
 
+///////////////////////////////////////////////////////////////////
+////////////////////// Session Controller ////////////////////////
+///////////////////////////////////////////////////////////////////
+// Handles HTTP requests related to user session management.
+// Currently serves as a base controller for future endpoints.
+///////////////////////////////////////////////////////////////////
+
 @Controller('session')
 export class SessionController {
   constructor(private readonly sessionService: SessionService) {}

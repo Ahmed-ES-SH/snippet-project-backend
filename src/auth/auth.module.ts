@@ -1,6 +1,14 @@
 import { Module } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+
+///////////////////////////////////////////////////////////////////
+////////////////////// Auth Module ///////////////////////////////
+///////////////////////////////////////////////////////////////////
+// Central authentication module that handles user registration,
+// login, logout, token refresh, OAuth, and password reset.
+// Exports AuthService and TokenService for use in other modules.
+///////////////////////////////////////////////////////////////////
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { JWT_MODULE_CONFIG } from 'config/jwt-auth.config';
@@ -19,6 +27,7 @@ import { GithubStrategy } from './strategies/github.strategy';
 import { PasswordResetService } from './services/password-reset.service';
 import { OAuthService } from './services/oauth.service';
 import { RolesGuard } from './guards/roles.guard';
+import { CsrfGuard } from './guards/csrf.guard';
 
 @Module({
   imports: [
@@ -43,6 +52,8 @@ import { RolesGuard } from './guards/roles.guard';
     LocalStrategy,
     GoogleStrategy,
     GithubStrategy,
+
+    CsrfGuard,
 
     RolesGuard,
   ],

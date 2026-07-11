@@ -11,11 +11,18 @@ import { SessionModule } from './session/session.module';
 import { MailModule } from './mail/mail.module';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
+import { ThrottlerModule } from '@nestjs/throttler';
 
 @Module({
   imports: [
     ConfigModule.forRoot(CONFIG_OPTIONS),
     TypeOrmModule.forRootAsync(TYPEORM_CONFIG),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 5,
+      },
+    ]),
     AuthModule,
     UserModule,
     SessionModule,
