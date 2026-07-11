@@ -2,6 +2,7 @@ import {
   IsEmail,
   IsOptional,
   IsString,
+  IsUrl,
   Matches,
   MaxLength,
   MinLength,
@@ -18,7 +19,7 @@ export class RegisterDTO {
   @IsString()
   @MinLength(2)
   @MaxLength(100)
-  @Matches(/^[A-Za-z\s'-]+$/, {
+  @Matches(/^[\p{L}\s'-]+$/u, {
     message:
       'First name may only contain letters, spaces, apostrophes, and hyphens.',
   })
@@ -27,7 +28,7 @@ export class RegisterDTO {
   @IsString()
   @MinLength(2)
   @MaxLength(100)
-  @Matches(/^[A-Za-z\s'-]+$/, {
+  @Matches(/^[\p{L}\s'-]+$/u, {
     message:
       'Last name may only contain letters, spaces, apostrophes, and hyphens.',
   })
@@ -43,6 +44,9 @@ export class RegisterDTO {
   password: string;
 
   @IsOptional()
-  @IsString()
+  @IsUrl({
+    protocols: ['http', 'https'],
+    require_protocol: true,
+  })
   avatar?: string;
 }

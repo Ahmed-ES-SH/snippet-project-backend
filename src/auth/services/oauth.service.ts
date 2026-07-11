@@ -2,7 +2,6 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { SessionService } from '../../session/session.service';
 import { UserService } from '../../user/user.service';
 import { TokenService } from './token.service';
-import { randomUUID } from 'crypto';
 
 ///////////////////////////////////////////////////////////////////
 ////////////////////// OAuth Service /////////////////////////////
@@ -63,7 +62,7 @@ export class OAuthService {
         firstName: profile.firstName,
         lastName: profile.lastName,
         avatar: profile.avatar,
-        password: randomUUID(),
+        password: null,
         emailVerified: true,
         emailVerifiedAt: new Date(),
         [`${profile.provider}Id`]: profile.providerId,

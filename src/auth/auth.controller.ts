@@ -6,7 +6,6 @@ import {
   UseGuards,
   Get,
   Req,
-  Query,
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
@@ -32,6 +31,7 @@ import { CsrfGuard } from './guards/csrf.guard';
 
 import type { AuthRequest } from './interfaces/auth-request.interface';
 import type { RefreshTokenResponse } from './interfaces/refresh-token-request.interface';
+import { VerifyEmailDTO } from './dto/verify-email.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -195,9 +195,9 @@ export class AuthController {
   // their email during registration.
   /////////////////////////////////////////////////////////////////
   @Public()
-  @Get('verify-email')
-  verifyEmail(@Query('token') token: string) {
-    return this.authService.verifyEmail(token);
+  @Post('verify-email')
+  verifyEmail(@Body() dto: VerifyEmailDTO) {
+    return this.authService.verifyEmail(dto.token);
   }
 
   /////////////////////////////////////////////////////////////////
