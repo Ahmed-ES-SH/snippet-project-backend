@@ -1,5 +1,9 @@
 import * as bcrypt from 'bcrypt';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MailService } from '../../mail/mail.service';
 import { SessionService } from '../../session/session.service';
@@ -65,6 +69,14 @@ export class PasswordResetService {
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+    const isSamePassword = await bcrypt.compare(newPassword, user.password!);
+
+    if (isSamePassword) {
+      throw new BadRequestException(
+        'New password must be different from the current password.',
+      );
+    }
 
     await this.userService.update(user.id, {
       password: hashedPassword,
