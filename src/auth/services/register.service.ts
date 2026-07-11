@@ -4,6 +4,13 @@ import { UserService } from '../../user/user.service';
 import { RegisterDTO } from '../dto/register.dto';
 import { EmailVerificationService } from './email-verification.service';
 
+///////////////////////////////////////////////////////////////////
+////////////////////// Register Service //////////////////////////
+///////////////////////////////////////////////////////////////////
+// Handles new user registration including email uniqueness check,
+// password hashing, and sending verification email.
+///////////////////////////////////////////////////////////////////
+
 @Injectable()
 export class RegisterService {
   constructor(
@@ -11,6 +18,12 @@ export class RegisterService {
     private readonly emailVerificationService: EmailVerificationService,
   ) {}
 
+  /////////////////////////////////////////////////////////////////
+  ////////////////////// Register User ///////////////////////////
+  /////////////////////////////////////////////////////////////////
+  // Validates email uniqueness, hashes password, creates user,
+  // and sends verification email.
+  /////////////////////////////////////////////////////////////////
   async register(registerDto: RegisterDTO) {
     const { email, password, firstName, lastName, avatar } = registerDto;
 

@@ -65,6 +65,12 @@ export class User {
   emailVerified: boolean;
 
   @Column({
+    type: 'boolean',
+    default: true,
+  })
+  isActive: boolean;
+
+  @Column({
     type: 'timestamptz',
     nullable: true,
   })
@@ -85,12 +91,6 @@ export class User {
     nullable: true,
   })
   githubId: string | null;
-
-  @Column({
-    type: 'boolean',
-    default: true,
-  })
-  isActive: boolean;
 
   @CreateDateColumn({
     type: 'timestamptz',

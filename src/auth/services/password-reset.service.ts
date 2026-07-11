@@ -6,6 +6,13 @@ import { SessionService } from '../../session/session.service';
 import { UserService } from '../../user/user.service';
 import { TokenService } from './token.service';
 
+///////////////////////////////////////////////////////////////////
+////////////////////// Password Reset Service ////////////////////
+///////////////////////////////////////////////////////////////////
+// Handles password reset flow including sending reset emails and
+// validating reset tokens to update passwords.
+///////////////////////////////////////////////////////////////////
+
 @Injectable()
 export class PasswordResetService {
   constructor(

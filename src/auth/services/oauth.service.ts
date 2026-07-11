@@ -1,8 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { SessionService } from '../../session/session.service';
 import { UserService } from '../../user/user.service';
 import { TokenService } from './token.service';
 import { randomUUID } from 'crypto';
+
+///////////////////////////////////////////////////////////////////
+////////////////////// OAuth Service /////////////////////////////
+///////////////////////////////////////////////////////////////////
+// Handles OAuth authentication for Google and GitHub providers.
+// Links existing accounts or creates new ones during OAuth flow.
+///////////////////////////////////////////////////////////////////
 
 export interface OAuthProfile {
   provider: 'google' | 'github';
@@ -21,11 +28,22 @@ export class OAuthService {
     private readonly sessionService: SessionService,
   ) {}
 
+  /////////////////////////////////////////////////////////////////
+  ////////////////////// OAuth Login /////////////////////////////
+  /////////////////////////////////////////////////////////////////
+  // Finds existing user by provider ID or email, links accounts
+  // if needed, creates new user if not found, generates tokens,
+  // and creates session.
+  /////////////////////////////////////////////////////////////////
   async login(profile: OAuthProfile) {
     let user = await this.userService.findByProvider(
       profile.provider,
       profile.providerId,
     );
+
+    if (user && !user.isActive) {
+      throw new UnauthorizedException('Account is disabled.');
+    }
 
     if (!user) {
       user = await this.userService.findByEmail(profile.email);

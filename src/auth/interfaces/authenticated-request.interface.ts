@@ -2,6 +2,13 @@ import { Request } from 'express';
 
 import { User } from '../../user/entities/user.entity';
 
+///////////////////////////////////////////////////////////////////
+////////////////////// Authenticated Request Interface ///////////
+///////////////////////////////////////////////////////////////////
+// Extends Express Request with the authenticated user object.
+// Used in decorators and guards that need user access.
+///////////////////////////////////////////////////////////////////
+
 export interface AuthenticatedRequest extends Request {
   user: User;
 }

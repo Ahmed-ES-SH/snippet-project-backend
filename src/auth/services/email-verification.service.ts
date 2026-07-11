@@ -5,6 +5,13 @@ import { User } from '../../user/entities/user.entity';
 import { UserService } from '../../user/user.service';
 import { TokenService } from './token.service';
 
+///////////////////////////////////////////////////////////////////
+////////////////////// Email Verification Service ////////////////
+///////////////////////////////////////////////////////////////////
+// Handles email verification token generation, sending verification
+// emails, and verifying email tokens.
+///////////////////////////////////////////////////////////////////
+
 @Injectable()
 export class EmailVerificationService {
   constructor(

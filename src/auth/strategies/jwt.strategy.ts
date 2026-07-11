@@ -1,10 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import type { Request } from 'express';
 
 import { ACCESS_TOKEN_COOKIE } from '../auth.constants';
+import { UserService } from 'src/user/user.service';
+
+///////////////////////////////////////////////////////////////////
+////////////////////// JWT Strategy //////////////////////////////
+///////////////////////////////////////////////////////////////////
+// Passport strategy for JWT access token validation.
+// Extracts access token from cookie, validates, and fetches user.
+///////////////////////////////////////////////////////////////////
 
 interface JwtPayload {
   sub: string;
@@ -13,7 +21,10 @@ interface JwtPayload {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    private readonly userService: UserService,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (request: Request) => {
@@ -27,7 +38,19 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  validate(payload: JwtPayload): JwtPayload {
-    return payload;
+  /////////////////////////////////////////////////////////////////
+  ////////////////////// Validate Access Token ///////////////////
+  /////////////////////////////////////////////////////////////////
+  // Fetches user by ID from JWT payload. Throws UnauthorizedException
+  // if user not found or inactive.
+  /////////////////////////////////////////////////////////////////
+  async validate(payload: JwtPayload) {
+    const user = await this.userService.findOne(payload.sub);
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException();
+    }
+
+    return user;
   }
 }

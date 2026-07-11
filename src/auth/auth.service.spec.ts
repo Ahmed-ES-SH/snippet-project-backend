@@ -8,6 +8,13 @@ import { PasswordResetService } from './services/password-reset.service';
 import { EmailVerificationService } from './services/email-verification.service';
 import { TokenService } from './services/token.service';
 
+///////////////////////////////////////////////////////////////////
+////////////////////// Auth Service Spec /////////////////////////
+///////////////////////////////////////////////////////////////////
+// Unit tests for AuthService. Verifies service initialization
+// and mocked dependency integration.
+///////////////////////////////////////////////////////////////////
+
 describe('AuthService', () => {
   let service: AuthService;
 

@@ -5,9 +5,9 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
-
 import { AppModule } from './app.module';
 
+import cookieParser from 'cookie-parser';
 //////////////////////////////////////////////////////////
 //////////////////// Bootstrap ///////////////////////////
 //////////////////////////////////////////////////////////
@@ -30,6 +30,8 @@ async function bootstrap() {
     }),
   );
 
+  app.use(cookieParser());
+
   //////////////////////////////////////////////////////////
   ///////////////////// Global Prefix //////////////////////
   //////////////////////////////////////////////////////////
@@ -49,13 +51,13 @@ async function bootstrap() {
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);
 
-  SwaggerModule.setup('docs', app, documentFactory);
+  SwaggerModule.setup('api/v1/docs', app, documentFactory);
 
   //////////////////////////////////////////////////////////
   ////////////////////// Start App /////////////////////////
   //////////////////////////////////////////////////////////
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT ?? 5000);
 }
 
 bootstrap();
