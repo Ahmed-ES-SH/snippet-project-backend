@@ -7,15 +7,19 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-///////////////////////////////////////////////////////////////////
-////////////////////// Register DTO //////////////////////////////
-///////////////////////////////////////////////////////////////////
-// Data transfer object for user registration request validation.
-// Contains first name, last name, email, password, and optional avatar.
-///////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////
+//////////////////// Register DTO ////////////////////////
+//////////////////////////////////////////////////////////
 
 export class RegisterDTO {
+  @ApiProperty({
+    description: 'User first name',
+    example: 'John',
+    minLength: 2,
+    maxLength: 100,
+  })
   @IsString()
   @MinLength(2)
   @MaxLength(100)
@@ -25,6 +29,12 @@ export class RegisterDTO {
   })
   firstName: string;
 
+  @ApiProperty({
+    description: 'User last name',
+    example: 'Doe',
+    minLength: 2,
+    maxLength: 100,
+  })
   @IsString()
   @MinLength(2)
   @MaxLength(100)
@@ -34,15 +44,30 @@ export class RegisterDTO {
   })
   lastName: string;
 
+  @ApiProperty({
+    description: 'User email address',
+    example: 'john@example.com',
+    maxLength: 255,
+  })
   @IsEmail()
   @MaxLength(255)
   email: string;
 
+  @ApiProperty({
+    description: 'User password',
+    example: 'securePassword123',
+    minLength: 8,
+    maxLength: 128,
+  })
   @IsString()
   @MinLength(8)
   @MaxLength(128)
   password: string;
 
+  @ApiPropertyOptional({
+    description: 'User avatar URL',
+    example: 'https://example.com/avatar.jpg',
+  })
   @IsOptional()
   @IsUrl({
     protocols: ['http', 'https'],

@@ -38,7 +38,7 @@ export class SessionService {
   findByRefreshToken(refreshToken: string) {
     const hashed = this.hashToken(refreshToken);
     return this.sessionRepository.findOne({
-      where: { refreshToken: hashed },
+      where: { refreshToken: refreshToken },
       relations: {
         user: true,
       },
