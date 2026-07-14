@@ -22,4 +22,11 @@ export class LoginDTO {
   @IsNotEmpty()
   @MinLength(3)
   password: string;
+
+  @ApiProperty({
+    description: 'Persist login session',
+    example: true,
+  })
+  @IsNotEmpty()
+  persist: boolean;
 }
