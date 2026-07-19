@@ -1,24 +1,41 @@
 import { Test, TestingModule } from '@nestjs/testing';
+
 import { SessionController } from './session.controller';
 import { SessionService } from './session.service';
 
 ///////////////////////////////////////////////////////////////////
 ////////////////////// Session Controller Spec ///////////////////
 ///////////////////////////////////////////////////////////////////
-// Unit tests for SessionController. Verifies controller
-// initialization and mocked SessionService integration.
-///////////////////////////////////////////////////////////////////
 
 describe('SessionController', () => {
   let controller: SessionController;
 
+  const mockSessionService = {
+    create: jest.fn(),
+    findByRefreshToken: jest.fn(),
+    findUserSessions: jest.fn(),
+    delete: jest.fn(),
+    deleteAll: jest.fn(),
+    deleteUserSessions: jest.fn(),
+    deleteOldestSession: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [SessionController],
-      providers: [SessionService],
+      providers: [
+        {
+          provide: SessionService,
+          useValue: mockSessionService,
+        },
+      ],
     }).compile();
 
     controller = module.get<SessionController>(SessionController);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
   });
 
   it('should be defined', () => {

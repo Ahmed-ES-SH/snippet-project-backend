@@ -7,12 +7,10 @@ import { RegisterService } from './services/register.service';
 import { PasswordResetService } from './services/password-reset.service';
 import { EmailVerificationService } from './services/email-verification.service';
 import { TokenService } from './services/token.service';
+import { SessionService } from '../session/session.service';
 
 ///////////////////////////////////////////////////////////////////
 ////////////////////// Auth Service Spec /////////////////////////
-///////////////////////////////////////////////////////////////////
-// Unit tests for AuthService. Verifies service initialization
-// and mocked dependency integration.
 ///////////////////////////////////////////////////////////////////
 
 describe('AuthService', () => {
@@ -52,6 +50,18 @@ describe('AuthService', () => {
           useValue: {
             verifyRefreshToken: jest.fn(),
             generateTokens: jest.fn(),
+          },
+        },
+        {
+          provide: SessionService,
+          useValue: {
+            create: jest.fn(),
+            findByRefreshToken: jest.fn(),
+            findUserSessions: jest.fn(),
+            delete: jest.fn(),
+            deleteAll: jest.fn(),
+            deleteUserSessions: jest.fn(),
+            deleteOldestSession: jest.fn(),
           },
         },
       ],

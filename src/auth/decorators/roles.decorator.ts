@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
-import { UserRoleEnum } from 'src/user/enums/UserRole.enum';
+import { UserRoleEnum } from '../../user/enums/UserRole.enum';
 
 ///////////////////////////////////////////////////////////////////
 ////////////////////// Roles Decorator ///////////////////////////

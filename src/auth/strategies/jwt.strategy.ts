@@ -5,7 +5,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import type { Request } from 'express';
 
 import { ACCESS_TOKEN_COOKIE } from '../auth.constants';
-import { UserService } from 'src/user/user.service';
+import { UserService } from '../../user/user.service';
 
 ///////////////////////////////////////////////////////////////////
 ////////////////////// JWT Strategy //////////////////////////////

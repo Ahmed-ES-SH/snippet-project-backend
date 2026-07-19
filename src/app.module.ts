@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { SessionModule } from './session/session.module';
 import { MailModule } from './mail/mail.module';
+import { SnippetModule } from './snippet/snippet.module';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -27,6 +28,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
     UserModule,
     SessionModule,
     MailModule,
+    SnippetModule,
   ],
   controllers: [AppController],
   providers: [

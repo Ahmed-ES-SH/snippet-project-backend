@@ -406,3 +406,22 @@ Keep files organized using those sections when appropriate.
 - Use dedicated services for business logic.
 - Prefer readability over clever code.
 - Do not introduce abstractions until there is a real need.
+
+---
+
+<!-- SPECKIT START -->
+# Active Feature: Authenticated Snippet CRUD
+
+**Specification**: specs/001-snippet-management/spec.md
+**Implementation Plan**: specs/001-snippet-management/plan/IMPL_PLAN.md
+**Data Model**: specs/001-snippet-management/plan/data-model.md
+**API Contracts**: specs/001-snippet-management/plan/contracts/snippet-api.md
+
+## Quick Reference
+
+- Module: `src/snippet/`
+- Entities: Snippet, Tag
+- Endpoints: CRUD at `/api/v1/snippets`
+- Authentication: Required (JWT)
+- Ownership: Enforced at service layer
+<!-- SPECKIT END -->

@@ -31,7 +31,7 @@ import { Public } from './decorators/public.decorator';
 import { ForgotPasswordDTO } from './dto/forgot-password.dto';
 import { ResetPasswordDTO } from './dto/reset-password.dto';
 import { CurrentUser } from './decorators/current-user.decorator';
-import { User } from 'src/user/entities/user.entity';
+import { User } from '../user/entities/user.entity';
 import { OAuthLoginResult } from './interfaces/OAuth-login-result.interface';
 import { Throttle } from '@nestjs/throttler';
 import { randomUUID } from 'crypto';

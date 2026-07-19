@@ -18,7 +18,7 @@ import { RegisterService } from './services/register.service';
 import { PasswordResetService } from './services/password-reset.service';
 import { EmailVerificationService } from './services/email-verification.service';
 import { TokenService } from './services/token.service';
-import { SessionService } from 'src/session/session.service';
+import { SessionService } from '../session/session.service';
 
 import type { Response } from 'express';
 import {
