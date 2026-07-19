@@ -19,6 +19,7 @@ import {
   ApiBody,
   ApiParam,
   ApiCookieAuth,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 
@@ -93,11 +94,26 @@ export class SnippetController {
   @ApiOperation({
     summary: 'List user snippets',
     description:
-      'Retrieves paginated snippets owned by the authenticated user.',
+      'Retrieves paginated snippets owned by the authenticated user. ' +
+      'The meta block includes hasNextPage and hasPreviousPage for client-side navigation.',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number (min 1)',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Items per page (1–100, default 20)',
+    example: 20,
   })
   @ApiResponse({
     status: 200,
-    description: 'Paginated list of user snippets.',
+    description:
+      'Paginated list of user snippets. ' +
+      'meta.hasNextPage / meta.hasPreviousPage enable stable client-side paging.',
     type: SnippetsResponseDto,
   })
   @ApiResponse({

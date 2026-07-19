@@ -195,7 +195,7 @@ Defaults:
 
 ```
 page = 1
-limit = 10
+limit = 20
 ```
 
 Maximum limit:
@@ -261,7 +261,7 @@ Collection responses should return:
   "data": [],
   "meta": {
     "page": 1,
-    "limit": 10,
+    "limit": 20,
     "total": 0,
     "totalPages": 0
   }
