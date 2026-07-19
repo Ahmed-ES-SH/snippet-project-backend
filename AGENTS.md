@@ -410,18 +410,19 @@ Keep files organized using those sections when appropriate.
 ---
 
 <!-- SPECKIT START -->
-# Active Feature: Authenticated Snippet CRUD
+# Active Feature: Public Snippet Sharing
 
-**Specification**: specs/001-snippet-management/spec.md
-**Implementation Plan**: specs/001-snippet-management/plan/IMPL_PLAN.md
-**Data Model**: specs/001-snippet-management/plan/data-model.md
-**API Contracts**: specs/001-snippet-management/plan/contracts/snippet-api.md
+**Specification**: specs/004-public-snippet-sharing/spec.md
+**Implementation Plan**: specs/004-public-snippet-sharing/plan/IMPL_PLAN.md
+**Data Model**: specs/004-public-snippet-sharing/plan/data-model.md
+**API Contracts**: specs/004-public-snippet-sharing/plan/contracts/snippet-public-api.md
 
 ## Quick Reference
 
+- Composes with: `specs/001-snippet-management` (CRUD + ownership), `specs/002-snippet-search-query-engine`, `specs/003-snippet-pagination`
 - Module: `src/snippet/`
-- Entities: Snippet, Tag
-- Endpoints: CRUD at `/api/v1/snippets`
-- Authentication: Required (JWT)
-- Ownership: Enforced at service layer
+- Entities: Snippet (adds nullable unique `shareSlug`), Tag (unchanged)
+- Endpoints: `GET /api/v1/public/snippets/:slug` (unauthenticated, read-only public snippet by shareSlug); publish/unpublish via existing `PATCH /api/v1/snippets/:id` `visibility` field
+- Authentication: Public endpoint uses `@Public()` (bypasses global `JwtAuthGuard`); private API requires JWT + ownership
+- Ownership: Enforced at service layer (`ownerId` from JWT); public visibility grants no private-API access
 <!-- SPECKIT END -->

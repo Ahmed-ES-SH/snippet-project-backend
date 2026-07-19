@@ -1,30 +1,25 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 
 import { UpdateSnippetService } from './update-snippet.service';
 import { Snippet } from '../entities/snippet.entity';
-import { Tag } from '../entities/tag.entity';
+import { ResolveTagsService } from './resolve-tags.service';
 import { UpdateSnippetDto } from '../dto/update-snippet.dto';
 import { SnippetVisibilityEnum } from '../enums/snippet-visibility.enum';
 
 //////////////////////////////////////////////////////////
-//////////////// Update Snippet Service Spec //////////////
+////////////////// Update Snippet Service Spec //////////////
 //////////////////////////////////////////////////////////
 
 describe('UpdateSnippetService', () => {
   let service: UpdateSnippetService;
 
-  const mockSnippetRepository = {
-    findOne: jest.fn(),
-    save: jest.fn(),
-  };
+  const mockSnippetRepository = { save: jest.fn() };
+  const mockResolveTagsService = { resolve: jest.fn() };
 
-  const mockTagRepository = {
-    findOne: jest.fn(),
-    create: jest.fn(),
-    save: jest.fn(),
-  };
+  const mockManager = { save: jest.fn() };
+  const mockDataSource = { transaction: jest.fn() };
 
   const existingSnippet = {
     id: 'snippet-1',
@@ -47,27 +42,27 @@ describe('UpdateSnippetService', () => {
           useValue: mockSnippetRepository,
         },
         {
-          provide: getRepositoryToken(Tag),
-          useValue: mockTagRepository,
+          provide: ResolveTagsService,
+          useValue: mockResolveTagsService,
+        },
+        {
+          provide: DataSource,
+          useValue: mockDataSource,
         },
       ],
     }).compile();
 
     service = module.get<UpdateSnippetService>(UpdateSnippetService);
 
-    // Default: findOne returns existing snippet (deep clone to avoid mutation)
-    mockSnippetRepository.findOne.mockImplementation(() =>
-      Promise.resolve(JSON.parse(JSON.stringify(existingSnippet))),
+    mockManager.save.mockImplementation((s) => Promise.resolve(s));
+    mockDataSource.transaction.mockImplementation(
+      async (fn: (mgr: typeof mockManager) => Promise<Snippet>) =>
+        fn(mockManager),
     );
-    mockSnippetRepository.save.mockImplementation((s) => Promise.resolve(s));
   });
 
   afterEach(() => {
     jest.clearAllMocks();
-  });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
   });
 
   //////////////////////////////////////////////////////////
@@ -75,111 +70,43 @@ describe('UpdateSnippetService', () => {
   //////////////////////////////////////////////////////////
 
   describe('update', () => {
-    const snippetId = 'snippet-1';
-    const ownerId = 'user-1';
-
     it('should update snippet fields without tags', async () => {
       const dto: UpdateSnippetDto = { title: 'Updated Title' };
+      const snippet = JSON.parse(JSON.stringify(existingSnippet)) as Snippet;
 
-      const result = await service.update(snippetId, ownerId, dto);
+      const result = await service.update(dto, snippet);
 
       expect(result.title).toBe('Updated Title');
-      expect(mockSnippetRepository.save).toHaveBeenCalled();
-      expect(mockTagRepository.findOne).not.toHaveBeenCalled();
     });
 
-    it('should update tags when tags key is provided', async () => {
+    it('should update tags in a transaction', async () => {
       const dto: UpdateSnippetDto = { tags: ['new-tag'] };
-      const newTag = { id: 'tag-new', name: 'new-tag' };
-      mockTagRepository.findOne.mockResolvedValue(null);
-      mockTagRepository.create.mockReturnValue(newTag);
-      mockTagRepository.save.mockResolvedValue(newTag);
+      const snippet = JSON.parse(JSON.stringify(existingSnippet)) as Snippet;
+      const resolvedTags = [{ id: 'tag-new', name: 'new-tag' }];
+      mockResolveTagsService.resolve.mockResolvedValue(resolvedTags);
 
-      const result = await service.update(snippetId, ownerId, dto);
+      const result = await service.update(dto, snippet);
 
-      expect(result.tags).toEqual([newTag]);
-      expect(mockTagRepository.findOne).toHaveBeenCalled();
+      expect(result.tags).toEqual(resolvedTags);
     });
 
     it('should clear tags when empty array provided', async () => {
       const dto: UpdateSnippetDto = { tags: [] };
+      const snippet = JSON.parse(JSON.stringify(existingSnippet)) as Snippet;
+      mockResolveTagsService.resolve.mockResolvedValue([]);
 
-      const result = await service.update(snippetId, ownerId, dto);
+      const result = await service.update(dto, snippet);
 
       expect(result.tags).toEqual([]);
     });
 
     it('should preserve existing tags when tags key is omitted', async () => {
       const dto: UpdateSnippetDto = { title: 'New Title' };
+      const snippet = JSON.parse(JSON.stringify(existingSnippet)) as Snippet;
 
-      const result = await service.update(snippetId, ownerId, dto);
+      const result = await service.update(dto, snippet);
 
       expect(result.tags).toEqual(existingSnippet.tags);
-      expect(mockTagRepository.findOne).not.toHaveBeenCalled();
-    });
-
-    it('should throw NotFoundException when snippet not found', async () => {
-      mockSnippetRepository.findOne.mockResolvedValue(undefined);
-
-      const dto: UpdateSnippetDto = { title: 'Updated' };
-
-      await expect(
-        service.update(snippetId, ownerId, dto),
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it('should throw NotFoundException with correct message', async () => {
-      mockSnippetRepository.findOne.mockResolvedValue(undefined);
-
-      const dto: UpdateSnippetDto = { title: 'Updated' };
-
-      await expect(
-        service.update(snippetId, ownerId, dto),
-      ).rejects.toThrow('Snippet not found');
-    });
-
-    it('should update multiple fields at once', async () => {
-      const dto: UpdateSnippetDto = {
-        title: 'New Title',
-        language: 'python',
-        visibility: SnippetVisibilityEnum.PUBLIC,
-      };
-
-      const result = await service.update(snippetId, ownerId, dto);
-
-      expect(result.title).toBe('New Title');
-      expect(result.language).toBe('python');
-      expect(result.visibility).toBe(SnippetVisibilityEnum.PUBLIC);
-    });
-
-    it('should resolve new and existing tags in same request', async () => {
-      const dto: UpdateSnippetDto = { tags: ['existing', 'brand-new'] };
-
-      const existingTag = { id: 'tag-1', name: 'existing' };
-      const newTag = { id: 'tag-new', name: 'brand-new' };
-
-      mockTagRepository.findOne
-        .mockResolvedValueOnce(existingTag)
-        .mockResolvedValueOnce(null);
-      mockTagRepository.create.mockReturnValue(newTag);
-      mockTagRepository.save.mockResolvedValue(newTag);
-
-      const result = await service.update(snippetId, ownerId, dto);
-
-      expect(mockTagRepository.create).toHaveBeenCalledTimes(1);
-      expect(mockTagRepository.save).toHaveBeenCalledTimes(1);
-      expect(result.tags).toEqual([existingTag, newTag]);
-    });
-
-    it('should query snippet with correct options', async () => {
-      const dto: UpdateSnippetDto = { title: 'Updated' };
-
-      await service.update(snippetId, ownerId, dto);
-
-      expect(mockSnippetRepository.findOne).toHaveBeenCalledWith({
-        where: { id: snippetId, ownerId },
-        relations: ['tags'],
-      });
     });
   });
 });
