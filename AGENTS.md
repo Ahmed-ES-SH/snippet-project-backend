@@ -410,19 +410,19 @@ Keep files organized using those sections when appropriate.
 ---
 
 <!-- SPECKIT START -->
-# Active Feature: Public Snippet Sharing
+# Active Feature: Dashboard API
 
-**Specification**: specs/004-public-snippet-sharing/spec.md
-**Implementation Plan**: specs/004-public-snippet-sharing/plan/IMPL_PLAN.md
-**Data Model**: specs/004-public-snippet-sharing/plan/data-model.md
-**API Contracts**: specs/004-public-snippet-sharing/plan/contracts/snippet-public-api.md
+**Specification**: specs/005-dashboard-api/spec.md
+**Implementation Plan**: specs/005-dashboard-api/plan/IMPL_PLAN.md
+**Data Model**: specs/005-dashboard-api/plan/data-model.md
+**API Contracts**: specs/005-dashboard-api/plan/contracts/dashboard-api.md
 
 ## Quick Reference
 
-- Composes with: `specs/001-snippet-management` (CRUD + ownership), `specs/002-snippet-search-query-engine`, `specs/003-snippet-pagination`
-- Module: `src/snippet/`
-- Entities: Snippet (adds nullable unique `shareSlug`), Tag (unchanged)
-- Endpoints: `GET /api/v1/public/snippets/:slug` (unauthenticated, read-only public snippet by shareSlug); publish/unpublish via existing `PATCH /api/v1/snippets/:id` `visibility` field
-- Authentication: Public endpoint uses `@Public()` (bypasses global `JwtAuthGuard`); private API requires JWT + ownership
-- Ownership: Enforced at service layer (`ownerId` from JWT); public visibility grants no private-API access
+- Composes with: `specs/001-snippet-management` (CRUD + ownership), `specs/002-snippet-search-query-engine`, `specs/003-snippet-pagination`, `specs/004-public-snippet-sharing`
+- Module: `src/dashboard/`
+- Endpoint: `GET /api/v1/dashboard` (authenticated)
+- Scope: Read-only aggregation of user's snippets — counts, language ranking, tag ranking, recent activity
+- Performance: under 500ms at p95 for up to 10,000 snippets per user
+- Ownership: All data scoped to authenticated user's `ownerId`
 <!-- SPECKIT END -->
