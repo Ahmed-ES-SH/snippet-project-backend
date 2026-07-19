@@ -1,11 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { FindOptionsOrder, Repository } from 'typeorm';
 
 import { Snippet } from '../entities/snippet.entity';
+import { FindSnippetsQueryDto } from '../dto/find-snippets-query.dto';
+import { SnippetsResponse } from '../interfaces/snippets-response.interface';
 
 //////////////////////////////////////////////////////////
-///////////////// Find Snippet Service ///////////////////
+/////////////////// Find Snippet Service ///////////////////
 //////////////////////////////////////////////////////////
 
 @Injectable()
@@ -15,24 +17,36 @@ export class FindSnippetService {
     private readonly snippetRepository: Repository<Snippet>,
   ) {}
 
-  async findOne(id: string, ownerId: string): Promise<Snippet> {
-    const snippet = await this.snippetRepository.findOne({
-      where: { id, ownerId },
-      relations: ['tags'],
-    });
-
-    if (!snippet) {
-      throw new NotFoundException('Snippet not found');
-    }
-
+  findOne(snippet: Snippet): Snippet {
     return snippet;
   }
 
-  async findAll(ownerId: string): Promise<Snippet[]> {
-    return this.snippetRepository.find({
+  async findAll(
+    ownerId: string,
+    query: FindSnippetsQueryDto,
+  ): Promise<SnippetsResponse> {
+    const { page, limit, sortBy, sortOrder } = query;
+
+    const order: FindOptionsOrder<Snippet> = {
+      [sortBy]: sortOrder,
+    };
+
+    const [data, total] = await this.snippetRepository.findAndCount({
       where: { ownerId },
-      relations: ['tags'],
-      order: { createdAt: 'DESC' },
+      relations: { tags: true },
+      order,
+      skip: (page - 1) * limit,
+      take: limit,
     });
+
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 }

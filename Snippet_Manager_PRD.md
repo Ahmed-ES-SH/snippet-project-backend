@@ -3,7 +3,7 @@
 
 | | |
 |---|---|
-| **Document Version** | 2.0 (Expanded) |
+| **Document Version** | 2.1 (Auth Revised — JWT + Session Table) |
 | **Status** | Draft — ready for implementation planning |
 | **Product Type** | Full-stack portfolio SaaS application |
 | **Design Reference** | `DESIGN.md` — "Technical Precision - Solar" |
@@ -69,8 +69,8 @@ Stated explicitly here because the original scope left them implicit, and a real
 - **Tags are a shared global dictionary, not per-user rows.** Two different users tagging a snippet "auth" reference the same `Tag` row. Nothing about *who else* uses a tag is ever surfaced to a user — the sharing is purely at the data layer for efficiency and consistent naming, not a social feature.
 - **Deleting a tag only ever affects the caller's own snippets.** `DELETE /tags/:id` detaches the tag from the requester's snippets; the shared `Tag` row itself is garbage-collected only once no snippet from any user references it. A user can never remove a tag out from under someone else.
 - **`avatarUrl` is a plain URL field, not a file upload.** There is no file storage/upload feature in scope, so a profile picture is either an external image URL the user pastes in Settings, or left empty, in which case the UI generates an initials-based avatar client-side.
-- **Session persistence means server-side sessions with an httpOnly cookie** (confirmed direction — see Section 16), not JWTs. This shapes the API's auth endpoints, the database schema, and several of the security requirements below.
-- **The session store lives in PostgreSQL** via a `Session` table rather than a separate service like Redis, so the MVP doesn't introduce new infrastructure. This is called out again as a scalability consideration in Section 17 and Section 29.
+- **Authentication uses JWT access/refresh token pairs with a Session table for refresh token storage.** On login or register, the backend issues a short-lived JWT access token (15 minutes) and a long-lived refresh token (7 days). The refresh token is stored (hashed) in a `Session` table in PostgreSQL. Both tokens are delivered as httpOnly cookies. The access token is validated statelessly by a NestJS guard on every protected request; the refresh token is validated against the Session table on `/auth/refresh`.
+- **The Session table stores hashed refresh tokens, not opaque session IDs.** Each row represents one active login session. A user may have multiple concurrent sessions (one per device/browser). Sessions are deleted on logout or expiry, invalidating the refresh token.
 - **A snippet's `code` field is stored and transmitted as plain text**, never executed server-side or client-side — Monaco is used purely as a syntax-highlighting display/editing surface, not a runtime.
 - **English-only UI for this phase**; no localization/i18n framework is included in scope.
 - Reasonable soft limits are assumed where the original scope didn't specify one (snippet title length, code size, etc.) — these are listed against each field in Section 13 and Section 19 rather than repeated here.
@@ -90,7 +90,7 @@ Stated explicitly here because the original scope left them implicit, and a real
 ### Backend
 | Choice | Why |
 |---|---|
-| NestJS | Opinionated module/controller/service structure that maps directly onto the module boundaries in Section 21, plus first-class support for guards (used for session and ownership checks) and DTO-based validation |
+| NestJS | Opinionated module/controller/service structure that maps directly onto the module boundaries in Section 21, plus first-class support for guards (used for JWT validation, CSRF checks, and ownership checks) and DTO-based validation |
 | Prisma ORM | Type-safe database access and migrations against the schema in Section 19 |
 | PostgreSQL | Relational integrity (foreign keys, uniqueness constraints) for a data model with real relationships — ownership, tagging, sessions |
 
@@ -156,7 +156,7 @@ This is the product's central entity; the full field-level schema (types, constr
 ### 13.1 MVP Features
 | Feature | What "done" looks like |
 |---|---|
-| **Register / Login / Logout** | Session-cookie auth (Section 16) with validation, rate-limited login, and persistent sessions across browser restarts until expiry |
+| **Register / Login / Logout** | JWT access/refresh token auth with httpOnly cookies (Section 18); validation, rate-limited login, refresh token rotation on `/auth/refresh`, session revocation on logout |
 | **CRUD** | Full create/read/update/delete for snippets, enforced to the owner only, with confirmation on delete |
 | **Search** | Debounced search across title, description, language, and tag names, returning results without a full page reload |
 | **Filter** | Combinable filters by language, tag, visibility, and favorite status |
@@ -189,9 +189,11 @@ These remain listed for roadmap continuity only — none are specified further i
 ## 15. Functional Requirements
 
 ### 15.1 Authentication
-Full detail in Section 16; summarized here as a functional requirement:
-- Register, log in, log out, and stay logged in across sessions via a server-side session and an httpOnly cookie.
-- `GET /auth/me` returns the current user based on the session cookie, or a 401 if there isn't a valid one.
+Full detail in Section 18; summarized here as a functional requirement:
+- Register, log in, and stay logged in using JWT access/refresh token pairs delivered as httpOnly cookies. Access tokens are short-lived (15 min); refresh tokens are long-lived (7 days) and stored (hashed) in the Session table.
+- `GET /auth/me` returns the current user based on the JWT access token, or a 401 if there isn't a valid one.
+- `POST /auth/refresh` issues a new access/refresh token pair using the current refresh token (rotation), invalidating the old refresh token.
+- `POST /auth/logout` deletes the Session row for the current refresh token and clears both cookies server-side.
 
 ### 15.2 Snippet Management
 - **Create:** owner is taken from the session, not from client input; defaults to Private visibility and not-favorited.
@@ -237,8 +239,10 @@ Full detail in Section 16; summarized here as a functional requirement:
 
 ### 16.2 Security
 - Passwords hashed with Argon2id (bcrypt with a cost factor of 12+ as an acceptable alternative) — plaintext passwords are never logged or stored.
-- Session cookies are httpOnly, `Secure` in production, and `SameSite=Lax`.
-- CSRF mitigation on all state-changing requests via same-site cookie behavior plus a custom header check, since the auth model is cookie-based rather than bearer-token-based.
+- Access tokens are short-lived JWTs (15 minutes) signed with a server-side secret; refresh tokens are long-lived (7 days) and stored hashed in the Session table.
+- Both tokens are delivered as httpOnly, `Secure` in production, `SameSite=Lax` cookies — the access token in `access_token`, the refresh token in `refresh_token`.
+- Refresh token rotation on every `/auth/refresh` call: the old refresh token is deleted from the Session table and a new pair is issued, so a stolen refresh token has a single use window.
+- CSRF mitigation via `SameSite=Lax` cookie behavior plus a custom header check (`X-CSRF-Token`) on all state-changing requests.
 - All mutating endpoints validate input through DTOs before touching the database; invalid input never reaches business logic.
 - Every snippet mutation re-checks ownership server-side, regardless of what the frontend already filtered.
 - Login and registration are rate-limited per IP/account to blunt brute-force attempts.
@@ -262,37 +266,122 @@ Full detail in Section 16; summarized here as a functional requirement:
 
 ### 16.6 Maintainability
 - Backend organized into the module boundaries in Section 21, each independently testable.
-- Environment-based configuration for all secrets (database URL, session secret) — nothing sensitive hardcoded.
+- Environment-based configuration for all secrets (database URL, JWT secret, refresh token secret) — nothing sensitive hardcoded.
 - Consistent DTO validation and error-response shape (Section 23) across every endpoint.
 
 ### 16.7 Scalability (forward-looking constraint)
-- The Postgres-backed session store (Section 7, Section 19.2) is sized for portfolio-level traffic. A move to a dedicated session store (e.g., Redis) is the identified next step if traffic or session-table write volume grows — noted as a risk in Section 29, not built now.
+- The Postgres-backed Session table (Section 19.2) stores hashed refresh tokens for portfolio-level traffic. A move to a dedicated token store (e.g., Redis) is the identified next step if refresh-token lookup volume grows — noted as a risk in Section 29, not built now.
+- JWT access tokens are stateless and require no database lookup on every request, keeping the hot path fast. Only refresh-token operations (refresh, logout) hit the Session table.
 
 ## 17. High-Level Architecture
 
 ```text
-Browser (session cookie)
+Browser (httpOnly cookies: access_token + refresh_token)
       │
 Next.js Frontend (App Router)
-      │  REST calls, credentials included
+      │  REST calls, cookies sent automatically
 NestJS Backend API
-      │  Guards validate the session on every protected request
+      │  JWT guard validates access_token on every protected request
+      │  Refresh guard validates refresh_token against Session table on /auth/refresh
 Prisma ORM
       │
 PostgreSQL  (Users · Snippets · Tags · SnippetTag · Sessions)
 ```
 
-The frontend never holds a token in memory or storage to attach to requests — the browser sends the session cookie automatically, and the backend's session guard is the single point where "is this request authenticated" gets decided. This keeps the auth check in one place (the guard) rather than repeated per-controller.
+The frontend never holds a token in memory or storage to attach to requests — the browser sends both cookies automatically. The JWT access token is validated statelessly by a NestJS guard on every protected request, keeping the hot path fast. The refresh token is only validated against the Session table when the access token expires and the client calls `/auth/refresh`. This separation keeps auth checks efficient while still allowing server-side revocation of refresh tokens on logout.
 
-## 18. Session-Based Authentication (Detail)
-This section is the full specification behind the confirmed decision to use server-side sessions with an httpOnly cookie rather than JWTs.
+## 18. JWT-Based Authentication with Session Table (Detail)
+This section is the full specification for the authentication model: JWT access/refresh token pairs with a Session table storing hashed refresh tokens.
 
-- **On register or login:** the backend creates a row in the `Session` table (Section 19.2) and returns a `Set-Cookie` header containing the session id — httpOnly, `Secure` in production, `SameSite=Lax`. The cookie itself carries no user data, only an opaque session identifier.
-- **On every protected request:** a NestJS guard reads the cookie, looks up the matching `Session` row, confirms it hasn't expired, and attaches the associated user to the request. A missing, unknown, or expired session id results in a 401.
-- **Expiration:** sliding 7-day expiration, extended on each authenticated request, capped at a 30-day absolute lifetime — after which re-login is required regardless of recent activity.
-- **Logout:** deletes the `Session` row server-side and clears the cookie — a stolen cookie stops working the moment the user logs out, unlike a stateless token that would remain valid until it naturally expired.
-- **Route protection on the frontend:** Next.js middleware does a lightweight check for the cookie's presence before rendering private routes (fast redirect-to-login for the obviously-signed-out case); the NestJS guard is the actual source of truth for every API call.
-- **Password reset** is not in scope for this phase — no feature bullet in Section 13 covers it, so it isn't specified here either.
+### 18.1 Token Model
+
+| Token | Lifetime | Storage | Validation |
+|---|---|---|---|
+| **Access Token (JWT)** | 15 minutes | httpOnly cookie `access_token` | Stateless — verified by signature, no DB lookup |
+| **Refresh Token** | 7 days | httpOnly cookie `refresh_token` | Stateful — looked up in Session table (hashed) |
+
+- Both tokens carry a `sub` claim (the user's UUID) and an `email` claim.
+- The access token is signed with `HS256` using a server-side `JWT_SECRET`.
+- The refresh token is signed with a separate `JWT_REFRESH_SECRET`.
+- On every protected request, a NestJS JWT guard validates the access token cookie — no database hit required.
+- On `/auth/refresh`, the refresh token is looked up in the Session table, the user is loaded, a new pair is issued, and the old refresh token is deleted (rotation).
+
+### 18.2 Flow: Register / Login
+
+1. User submits credentials to `POST /auth/register` or `POST /auth/login`.
+2. Backend validates credentials, creates the user (register only), and generates an access/refresh token pair.
+3. Backend creates a `Session` row with the **hashed** refresh token and an `expiresAt` of 7 days.
+4. Backend sets two httpOnly cookies:
+   - `access_token` — the JWT access token (15 min TTL).
+   - `refresh_token` — the JWT refresh token (7 day TTL).
+5. Backend returns the user profile (no tokens in the response body — they live only in cookies).
+
+### 18.3 Flow: Authenticated Request
+
+1. Browser sends both cookies automatically with every request.
+2. NestJS `JwtAuthGuard` reads the `access_token` cookie, verifies the JWT signature, and attaches the user to the request.
+3. If the access token is missing, expired, or invalid → 401.
+4. No database lookup occurs on this path — validation is purely cryptographic.
+
+### 18.4 Flow: Refresh Token
+
+1. When the access token expires, the frontend calls `POST /auth/refresh` (the refresh token cookie is sent automatically).
+2. Backend reads the `refresh_token` cookie, hashes it, and looks up the matching `Session` row.
+3. If the session is found and not expired:
+   - Delete the old `Session` row.
+   - Generate a new access/refresh token pair.
+   - Create a new `Session` row with the new hashed refresh token.
+   - Set new cookies and return `{ message: "Token refreshed." }`.
+4. If the session is not found or expired → 401. The user must re-login.
+
+This is **refresh token rotation** — each refresh token is single-use. A stolen refresh token can only be used once before it's invalidated.
+
+### 18.5 Flow: Logout
+
+1. User calls `POST /auth/logout`.
+2. Backend reads the `refresh_token` cookie, hashes it, finds the matching `Session` row, and deletes it.
+3. Backend clears both `access_token` and `refresh_token` cookies.
+4. Returns `{ message: "Logout successful." }`.
+5. After logout, the refresh token is invalid in the Session table — even if an attacker has the cookie, it won't work.
+
+### 18.6 Session Table
+
+The `Session` table (Section 19.2) stores one row per active login session. A user with sessions on two browsers has two rows. Key properties:
+
+- **Refresh token is stored hashed** (SHA-256), never in plaintext — a database breach doesn't expose valid refresh tokens.
+- **Cascade delete on user deletion** — deleting a user removes all their sessions.
+- **Expiry column** — the Session row's `expiresAt` is set to 7 days from creation. Expired sessions are cleaned up periodically or ignored at lookup time.
+- **Multiple sessions allowed** — a user can be logged in on multiple devices simultaneously. Each device has its own Session row and refresh token.
+
+### 18.7 Cookie Security
+
+| Cookie | httpOnly | Secure | SameSite | Path |
+|---|---|---|---|---|
+| `access_token` | Yes | Yes (production) | Lax | `/api/v1` |
+| `refresh_token` | Yes | Yes (production) | Lax | `/api/v1/auth` |
+
+- `httpOnly: true` — JavaScript cannot read the cookies (XSS protection).
+- `Secure: true` in production — cookies are only sent over HTTPS.
+- `SameSite: Lax` — cookies are sent on top-level navigations and same-site requests, but not on cross-site POST requests (CSRF mitigation).
+- The refresh token cookie is scoped to `/api/v1/auth` so it's only sent to auth endpoints, not every request.
+
+### 18.8 CSRF Protection
+
+Since both tokens are delivered as cookies, CSRF protection is needed on state-changing requests:
+
+- All state-changing endpoints (`POST`, `PATCH`, `DELETE`) require a `X-CSRF-Token` header.
+- The CSRF token is obtained via `GET /auth/csrf` (public, no auth required) — it generates a random UUID, sets it as a non-httpOnly cookie (`csrf_token`), and returns it in the response body.
+- The frontend reads the `csrf_token` cookie (accessible to JS since it's not httpOnly) and includes it in the `X-CSRF-Token` header on subsequent state-changing requests.
+- The `CsrfGuard` on the backend compares the header value against the cookie value. Mismatch → 403.
+
+### 18.9 Route Protection on the Frontend
+
+- Next.js middleware checks for the presence of the `access_token` cookie before rendering private routes — a fast redirect-to-login for the obviously-signed-out case.
+- The NestJS `JwtAuthGuard` is the actual source of truth for every API call. The frontend middleware is an optimization, not a security boundary.
+
+### 18.10 Password Reset
+
+Password reset is not in scope for this phase — no feature bullet in Section 13 covers it, so it isn't specified here either.
 
 ## 19. Database Schema
 
@@ -312,12 +401,17 @@ Relations: one-to-many with Snippet, one-to-many with Session.
 ### 19.2 Session
 | Field | Type | Constraints | Description |
 |---|---|---|---|
-| id | String | Primary key, cryptographically random token | Value stored in the cookie |
+| id | UUID | Primary key, auto-generated | Internal row identifier |
 | userId | UUID | Foreign key → User.id, cascade delete | Session owner |
-| expiresAt | DateTime | Required | Sliding expiration, see Section 18 |
+| refreshToken | String | Required, SHA-256 hashed | Hashed refresh token — never stored in plaintext |
+| expiresAt | DateTime | Required | Expiration time (7 days from creation) |
 | createdAt | DateTime | Auto-set | |
 | userAgent | String | Optional | Retained for security/audit visibility only — not a user-facing "manage devices" feature in this scope |
 | ipAddress | String | Optional | Retained for security/audit visibility only |
+
+Relations: many-to-one with User.
+
+Index: on `refreshToken` for fast lookup during `/auth/refresh`.
 
 ### 19.3 Snippet
 | Field | Type | Constraints | Description |
@@ -352,37 +446,46 @@ Relations: many-to-one with User; many-to-many with Tag via SnippetTag.
 | tagId | UUID | Foreign key → Tag.id, part of composite primary key |
 
 ## 20. API Specification
-All endpoints are under a versioned base path (e.g. `/api/v1`). "Session" in the Auth column means the request must carry a valid session cookie, enforced by the guard described in Section 18.
+All endpoints are under a versioned base path (e.g. `/api/v1`). "JWT" in the Auth column means the request must carry a valid `access_token` cookie, enforced by the JWT guard described in Section 18.
 
 ### 20.1 Auth
 | Endpoint | Auth | Description | Key Request Fields | Success | Notable Errors |
 |---|---|---|---|---|---|
-| POST /auth/register | None | Creates an account and starts a session | name, email, password | 201 + user profile; sets session cookie | 409 email taken; 400 validation |
-| POST /auth/login | None | Authenticates and starts a session | email, password | 200 + user profile; sets session cookie | 401 invalid credentials; 429 rate-limited |
-| POST /auth/logout | Session | Revokes the current session | — | 204 | 401 no active session |
-| GET /auth/me | Session | Returns the current user | — | 200 + user profile | 401 |
+| POST /auth/register | None | Creates an account and issues tokens | name, email, password | 201 + user profile; sets access_token and refresh_token cookies | 409 email taken; 400 validation |
+| POST /auth/login | None | Authenticates and issues tokens | email, password | 200 + user profile; sets access_token and refresh_token cookies | 401 invalid credentials; 429 rate-limited |
+| POST /auth/logout | JWT | Deletes the Session row and clears cookies | — | 200 + message | 401 no active session |
+| POST /auth/refresh | JWT | Rotates refresh token, issues new token pair | — (reads refresh_token cookie) | 200 + message; sets new cookies | 401 invalid/expired refresh token |
+| GET /auth/me | JWT | Returns the current user | — | 200 + user profile | 401 |
+| GET /auth/csrf | None | Generates a CSRF token cookie and returns it | — | 200 + csrfToken | — |
+| POST /auth/forgot-password | None | Sends a password reset email (if account exists) | email | 200 + message | 400 validation |
+| POST /auth/reset-password | None | Resets password using email token | token, newPassword | 200 + message | 400 invalid/expired token |
+| POST /auth/verify-email | None | Verifies email using token | token | 200 + message | 400 invalid/expired token |
+| GET /auth/github | None | Redirects to GitHub OAuth | — | 302 | — |
+| GET /auth/github/callback | None | Handles GitHub OAuth callback | — | 200 + user profile; sets cookies | — |
+| GET /auth/google | None | Redirects to Google OAuth | — | 302 | — |
+| GET /auth/google/callback | None | Handles Google OAuth callback | — | 200 + user profile; sets cookies | — |
 
 ### 20.2 Users
 | Endpoint | Auth | Description | Key Request Fields | Success | Notable Errors |
 |---|---|---|---|---|---|
-| GET /users/me | Session | Returns the full profile | — | 200 + profile | 401 |
-| PATCH /users/me | Session | Updates name and/or avatarUrl | name?, avatarUrl? | 200 + updated profile | 400; 401 |
+| GET /users/me | JWT | Returns the full profile | — | 200 + profile | 401 |
+| PATCH /users/me | JWT | Updates name and/or avatarUrl | name?, avatarUrl? | 200 + updated profile | 400; 401 |
 
 ### 20.3 Snippets
 | Endpoint | Auth | Description | Key Request Fields | Success | Notable Errors |
 |---|---|---|---|---|---|
-| GET /snippets | Session | Paginated, filterable, sortable list of the caller's own snippets | query: page, pageSize, search, language, tags, visibility, favoritesOnly, sort | 200 + items and pagination meta | 401 |
-| GET /snippets/:id | Session | Single snippet, owner only | — | 200 + snippet | 401; 403; 404 |
-| POST /snippets | Session | Creates a snippet owned by the caller | title, description?, code, language, tags?, visibility? | 201 + snippet | 400; 401 |
-| PATCH /snippets/:id | Session | Partial update, owner only | any subset of create fields | 200 + updated snippet | 400; 401; 403; 404 |
-| DELETE /snippets/:id | Session | Deletes a snippet, owner only | — | 204 | 401; 403; 404 |
+| GET /snippets | JWT | Paginated, filterable, sortable list of the caller's own snippets | query: page, pageSize, search, language, tags, visibility, favoritesOnly, sort | 200 + items and pagination meta | 401 |
+| GET /snippets/:id | JWT | Single snippet, owner only | — | 200 + snippet | 401; 403; 404 |
+| POST /snippets | JWT | Creates a snippet owned by the caller | title, description?, code, language, tags?, visibility? | 201 + snippet | 400; 401 |
+| PATCH /snippets/:id | JWT | Partial update, owner only | any subset of create fields | 200 + updated snippet | 400; 401; 403; 404 |
+| DELETE /snippets/:id | JWT | Deletes a snippet, owner only | — | 204 | 401; 403; 404 |
 
 ### 20.4 Tags
 | Endpoint | Auth | Description | Key Request Fields | Success | Notable Errors |
 |---|---|---|---|---|---|
-| GET /tags | Session | Tag dictionary for autocomplete | query: search? | 200 + list | 401 |
-| POST /tags | Session | Creates a tag, or returns the existing match (case-insensitive) | name | 201 or 200 + tag | 400 |
-| DELETE /tags/:id | Session | Detaches from the caller's snippets; garbage-collects the shared row once unreferenced (Section 7) | — | 204 | 401; 404 |
+| GET /tags | JWT | Tag dictionary for autocomplete | query: search? | 200 + list | 401 |
+| POST /tags | JWT | Creates a tag, or returns the existing match (case-insensitive) | name | 201 or 200 + tag | 400 |
+| DELETE /tags/:id | JWT | Detaches from the caller's snippets; garbage-collects the shared row once unreferenced (Section 7) | — | 204 | 401; 404 |
 
 ### 20.5 Public
 | Endpoint | Auth | Description | Success | Notable Errors |
@@ -392,7 +495,7 @@ All endpoints are under a versioned base path (e.g. `/api/v1`). "Session" in the
 ## 21. Backend Modules
 | Module | Responsibilities |
 |---|---|
-| **Auth** | Registration/login/logout controllers, the session guard, the password-hashing service, the session repository, rate-limiting on auth endpoints |
+| **Auth** | Registration/login/logout controllers, JWT access/refresh token generation and validation, the JWT guard, the refresh guard, the CSRF guard, the password-hashing service, the Session repository (refresh token storage), rate-limiting on auth endpoints, OAuth strategies (GitHub, Google) |
 | **Users** | Profile retrieval and update |
 | **Snippets** | CRUD controllers/services, the ownership guard, DTO validation, share-slug generation |
 | **Tags** | Tag creation/lookup, autocomplete queries, orphaned-tag garbage collection |
@@ -423,9 +526,11 @@ Empty states are treated the same way — a brand-new Snippets List and a filter
 ## 24. Security Considerations
 Consolidated from Section 16.2 and Section 18 for reference:
 - Argon2id password hashing; no plaintext password ever logged.
-- httpOnly, Secure, SameSite=Lax session cookies; opaque session id only.
-- Session invalidated server-side on logout — not just a client-side cookie clear.
-- CSRF defense via SameSite cookie behavior plus a custom header check on mutating requests.
+- JWT access tokens (15 min) signed with HS256; refresh tokens (7 days) stored hashed in Session table.
+- Both tokens delivered as httpOnly, Secure, SameSite=Lax cookies.
+- Refresh token rotation — each refresh token is single-use; old token deleted on `/auth/refresh`.
+- Session rows deleted on logout — refresh token becomes invalid server-side.
+- CSRF defense via `SameSite=Lax` cookies plus `X-CSRF-Token` header check on mutating requests.
 - Ownership re-verified server-side on every snippet mutation.
 - Rate limiting on login/register.
 - DTO validation on every mutating endpoint.
@@ -451,7 +556,7 @@ Distinct from the in-app Dashboard (Section 11), these are metrics for evaluatin
 ### Phase 1 — Foundation
 - Project setup (monorepo/workspace structure, environment config, CI baseline).
 - Database schema and Prisma migrations (Section 19).
-- Session-based authentication end-to-end (Section 18): register, login, logout, `/auth/me`, guards.
+- JWT-based authentication end-to-end (Section 18): register, login, logout, `/auth/me`, refresh, guards, Session table for refresh token storage.
 - Snippet CRUD, owner-scoped.
 - Tags: creation, de-duplication, assignment.
 - Search and filters.
@@ -467,7 +572,7 @@ Distinct from the in-app Dashboard (Section 11), these are metrics for evaluatin
 - Autosave, Collections, Version history, Analytics — see Section 13.2. Scoping and specification for these happens in a future revision of this PRD, not here.
 
 ## 28. Success Criteria
-- Session-based authentication working end-to-end, including expiry and logout invalidation.
+- JWT access/refresh token authentication working end-to-end, including refresh token rotation and logout invalidation via Session table deletion.
 - Complete CRUD, correctly owner-scoped in every case.
 - Search and filters returning correct, fast results at the performance targets in Section 16.1.
 - Public sharing working for anonymous visitors, with private-again snippets correctly inaccessible.
@@ -482,7 +587,7 @@ Distinct from the in-app Dashboard (Section 11), these are metrics for evaluatin
 | Deployment complexity across three separate services (Vercel/Render/Neon) | Environment configuration documented per Section 16.6; deploy each service independently and verify with a smoke test before wiring them together |
 | UI inconsistency against `DESIGN.md` | The token-based approach in Section 9 makes deviations easy to spot in review — no hardcoded colors/spacing outside the token set |
 | Monaco Editor's bundle size affecting load performance | Lazy-loaded/code-split per Section 16.1, only on the routes that need it |
-| Session-table write volume at scale | Identified now as a Postgres-backed store (Section 16.7); a move to Redis is the planned next step if traffic grows, not an emergency rewrite |
+| Session-table write volume at scale | The Session table stores hashed refresh tokens; identified now as a Postgres-backed store (Section 16.7). JWT access tokens are stateless (no DB hit), so only refresh/logout operations hit the table. A move to Redis is the planned next step if refresh-token lookup volume grows, not an emergency rewrite |
 | Tag data quality (near-duplicate names) | Case-insensitive matching on creation (Section 15.5) prevents most duplication at the source |
 | Solo-developer time constraints | The phased roadmap (Section 27) is ordered so that each phase alone leaves a demoable product |
 
@@ -492,11 +597,13 @@ Distinct from the in-app Dashboard (Section 11), these are metrics for evaluatin
 | **Snippet** | A single stored piece of code with title, description, language, tags, and visibility |
 | **Visibility** | Private (owner-only) or Public (accessible via share link) |
 | **Share Slug** | The short random identifier in a snippet's public URL (`/s/[slug]`) |
-| **Session** | A server-side record proving a user is logged in, referenced by an opaque id in an httpOnly cookie |
+| **JWT** | JSON Web Token — a signed, stateless token used for access authentication. The access token is a short-lived (15 min) JWT carried in an httpOnly cookie. |
+| **Refresh Token** | A longer-lived (7 days) JWT used to obtain new access/refresh token pairs. Stored hashed in the Session table; single-use with rotation on each `/auth/refresh` call. |
+| **Session** | A row in the `Session` table representing one active login. Stores the hashed refresh token, userId, and expiry. A user may have multiple concurrent sessions (one per device). |
 | **DTO** | Data Transfer Object — the validated shape of a request body, checked before it reaches business logic |
-| **Guard** | NestJS mechanism that runs before a request reaches its handler, used here for session and ownership checks |
+| **Guard** | NestJS mechanism that runs before a request reaches its handler, used here for JWT validation, refresh token validation, CSRF checks, and ownership checks |
 | **MVP** | Minimum Viable Product — the feature set in Section 13.1 |
 | **NFR** | Non-Functional Requirement — the quality bar in Section 16, as opposed to a specific feature |
 
 ## 31. Final Vision
-Snippet Manager should feel like a premium developer tool rather than a tutorial project. Every decision in this document — server-side sessions over a simpler-but-shallower JWT, ownership checks re-verified on every mutation, a design system with its own resolved token architecture rather than default component colors — is in service of that: excellent UX, clean architecture, maintainable code, and a polished interface suitable for showcasing full-stack engineering skills.
+Snippet Manager should feel like a premium developer tool rather than a tutorial project. Every decision in this document — JWT access/refresh token pairs over simpler single-token approaches, refresh token rotation with server-side revocation via a Session table, ownership checks re-verified on every mutation, a design system with its own resolved token architecture rather than default component colors — is in service of that: excellent UX, clean architecture, maintainable code, and a polished interface suitable for showcasing full-stack engineering skills.

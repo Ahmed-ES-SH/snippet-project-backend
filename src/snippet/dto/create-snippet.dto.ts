@@ -29,17 +29,21 @@ export class CreateSnippetDto {
   @ApiPropertyOptional({
     description: 'Snippet description',
     example: 'A simple hello world program',
+    maxLength: 2000,
   })
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string;
 
   @ApiProperty({
     description: 'Snippet source code',
     example: 'console.log("Hello, World!");',
+    maxLength: 50000,
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(50_000)
   sourceCode: string;
 
   @ApiPropertyOptional({
