@@ -69,23 +69,81 @@ describe('SnippetController', () => {
   //////////////////////////////////////////////////////////
 
   describe('findAll', () => {
+    const userId = 'user-1';
+    const defaultQuery: FindSnippetsQueryDto = {
+      page: 1,
+      limit: 20,
+      sortBy: 'createdAt',
+      sortOrder: 'DESC',
+    };
+
     it('should return paginated snippets for the user', async () => {
-      const userId = 'user-1';
-      const query: FindSnippetsQueryDto = {
-        page: 1,
-        limit: 20,
-        sortBy: 'createdAt',
-        sortOrder: 'DESC',
-      };
       const expected = {
         data: [{ id: 's1', title: 'First' }],
-        meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+        meta: {
+          page: 1,
+          limit: 20,
+          total: 1,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
       };
       mockFindSnippetService.findAll.mockResolvedValue(expected);
 
-      const result = await controller.findAll(userId, query);
+      const result = await controller.findAll(userId, defaultQuery);
 
       expect(result).toEqual(expected);
+    });
+
+    //////////////////////////////////////////////////////////
+    ///////////////// Empty & out-of-range ///////////////////
+    //////////////////////////////////////////////////////////
+
+    it('should return empty data with total=0 for empty dataset', async () => {
+      const expected = {
+        data: [],
+        meta: {
+          page: 1,
+          limit: 20,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      };
+      mockFindSnippetService.findAll.mockResolvedValue(expected);
+
+      const result = await controller.findAll(userId, defaultQuery);
+
+      expect(result.data).toEqual([]);
+      expect(result.meta.total).toBe(0);
+      expect(result.meta.totalPages).toBe(0);
+    });
+
+    it('should return empty data with accurate meta for out-of-range page', async () => {
+      const expected = {
+        data: [],
+        meta: {
+          page: 999,
+          limit: 20,
+          total: 50,
+          totalPages: 3,
+          hasNextPage: false,
+          hasPreviousPage: true,
+        },
+      };
+      mockFindSnippetService.findAll.mockResolvedValue(expected);
+
+      const result = await controller.findAll(userId, {
+        ...defaultQuery,
+        page: 999,
+      });
+
+      expect(result.data).toEqual([]);
+      expect(result.meta.page).toBe(999);
+      expect(result.meta.hasNextPage).toBe(false);
+      expect(result.meta.hasPreviousPage).toBe(true);
     });
   });
 

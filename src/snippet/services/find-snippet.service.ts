@@ -21,6 +21,13 @@ export class FindSnippetService {
     return snippet;
   }
 
+  //////////////////////////////////////////////////////////
+  // NOTE: When spec 002's QueryBuilder path is active with
+  // leftJoin('snippet.tags'), total MUST be computed as a
+  // DISTINCT snippet-id count to avoid tag-join inflation.
+  // skip/take must be the final step after all andWhere/sort.
+  //////////////////////////////////////////////////////////
+
   async findAll(
     ownerId: string,
     query: FindSnippetsQueryDto,
@@ -39,13 +46,17 @@ export class FindSnippetService {
       take: limit,
     });
 
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+
     return {
       data,
       meta: {
         page,
         limit,
         total,
-        totalPages: Math.ceil(total / limit),
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
       },
     };
   }

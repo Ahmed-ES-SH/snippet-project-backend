@@ -17,4 +17,4 @@ export const AppDataSource = new DataSource({
   ssl: {
     rejectUnauthorized: false,
   },
-} as DataSourceOptions);
+});

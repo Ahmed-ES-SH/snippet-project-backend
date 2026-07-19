@@ -266,8 +266,7 @@ export class AuthController {
   @ApiBody({ type: ForgotPasswordDTO })
   @ApiResponse({
     status: 200,
-    description:
-      'If an account exists, a password reset email has been sent.',
+    description: 'If an account exists, a password reset email has been sent.',
     type: MessageResponseDto,
   })
   @ApiResponse({
