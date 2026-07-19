@@ -31,7 +31,7 @@ describe('SnippetLoggingInterceptor', () => {
         }
         return of(response ?? {});
       },
-    } as unknown as CallHandler;
+    };
   };
 
   beforeEach(() => {
