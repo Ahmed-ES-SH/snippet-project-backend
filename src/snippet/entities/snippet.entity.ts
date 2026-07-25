@@ -12,7 +12,6 @@ import {
 
 import { User } from '../../user/entities/user.entity';
 import { Tag } from './tag.entity';
-import { SnippetVisibilityEnum } from '../enums/snippet-visibility.enum';
 
 //////////////////////////////////////////////////////////
 /////////////////// Snippet Entity ///////////////////////
@@ -46,13 +45,6 @@ export class Snippet {
     nullable: true,
   })
   language: string | null;
-
-  @Column({
-    type: 'enum',
-    enum: SnippetVisibilityEnum,
-    default: SnippetVisibilityEnum.PRIVATE,
-  })
-  visibility: SnippetVisibilityEnum;
 
   @Column({
     type: 'boolean',

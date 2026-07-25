@@ -25,6 +25,8 @@ import { GoogleStrategy } from './strategies/google.strategy';
 import { GithubStrategy } from './strategies/github.strategy';
 import { PasswordResetService } from './services/password-reset.service';
 import { OAuthService } from './services/oauth.service';
+import { LogoutService } from './services/logout.service';
+import { TokenRefreshService } from './services/token-refresh.service';
 import { RolesGuard } from './guards/roles.guard';
 import { CsrfGuard } from './guards/csrf.guard';
 
@@ -45,6 +47,8 @@ import { CsrfGuard } from './guards/csrf.guard';
     EmailVerificationService,
     PasswordResetService,
     OAuthService,
+    LogoutService,
+    TokenRefreshService,
 
     JwtStrategy,
     JwtRefreshStrategy,

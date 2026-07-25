@@ -50,6 +50,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
       firstName: profile.name?.givenName ?? '',
       lastName: profile.name?.familyName ?? '',
       avatar: profile.photos?.[0]?.value,
+      emailVerified: profile.emails?.[0]?.verified === true,
     });
   }
 }

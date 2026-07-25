@@ -13,7 +13,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 //////////////////// Register DTO ////////////////////////
 //////////////////////////////////////////////////////////
 
-export class RegisterDTO {
+export class RegisterDto {
   @ApiProperty({
     description: 'User first name',
     example: 'John',

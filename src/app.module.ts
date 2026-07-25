@@ -23,7 +23,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     ThrottlerModule.forRoot([
       {
         ttl: 60000,
-        limit: 5,
+        limit: 60,
       },
     ]),
     ScheduleModule.forRoot(),

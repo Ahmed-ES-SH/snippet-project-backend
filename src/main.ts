@@ -3,7 +3,8 @@
 ////////////////////////////////////////////////////////
 
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { ClassSerializerInterceptor, ValidationPipe } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -22,11 +23,15 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule);
 
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
   app.useGlobalFilters(new AllExceptionsFilter());
 
   //////////////////////////////////////////////////////////
   ////////////////// Global Validation /////////////////////
   //////////////////////////////////////////////////////////
+
+  app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -117,6 +122,6 @@ Obtain a CSRF token via \`GET /api/v1/auth/csrf\` and include it in the \`X-CSRF
   ////////////////////// Start App /////////////////////////
   //////////////////////////////////////////////////////////
 
-  await app.listen(process.env.PORT ?? 5000);
+  await app.listen(configService.get<number>('PORT', 5000));
 }
 bootstrap();

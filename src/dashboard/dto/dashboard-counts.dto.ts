@@ -12,18 +12,6 @@ export class DashboardCountsDto {
   total: number;
 
   @ApiProperty({
-    description: 'Number of public snippets',
-    example: 5,
-  })
-  public: number;
-
-  @ApiProperty({
-    description: 'Number of private snippets',
-    example: 5,
-  })
-  private: number;
-
-  @ApiProperty({
     description: 'Number of favorite snippets',
     example: 2,
   })
