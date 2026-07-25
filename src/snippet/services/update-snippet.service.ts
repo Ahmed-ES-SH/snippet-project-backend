@@ -26,7 +26,7 @@ export class UpdateSnippetService {
   ): Promise<Snippet> {
     const snippet = await this.snippetRepository.findOne({
       where: { id, ownerId },
-      relations: ['tags'],
+      relations: { tags: true },
     });
 
     if (!snippet) {

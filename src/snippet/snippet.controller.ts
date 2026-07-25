@@ -10,6 +10,8 @@ import {
   HttpStatus,
   UseInterceptors,
   ClassSerializerInterceptor,
+  UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -29,6 +31,7 @@ import { UpdateSnippetService } from './services/update-snippet.service';
 import { DeleteSnippetService } from './services/delete-snippet.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { SnippetLoggingInterceptor } from './interceptors/snippet-logging.interceptor';
+import { CsrfGuard } from '../auth/guards/csrf.guard';
 
 //////////////////////////////////////////////////////////
 ///////////////// Snippet Controller //////////////////////
@@ -50,6 +53,7 @@ export class SnippetController {
   ///////////////////// POST /snippets /////////////////////
   //////////////////////////////////////////////////////////
 
+  @UseGuards(CsrfGuard)
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -129,7 +133,7 @@ export class SnippetController {
     description: 'Snippet not found.',
   })
   async findOne(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('id') userId: string,
   ): Promise<SnippetResponseDto> {
     return this.findSnippetService.findOne(id, userId);
@@ -139,6 +143,7 @@ export class SnippetController {
   //////////////// PATCH /snippets/:id /////////////////////
   //////////////////////////////////////////////////////////
 
+  @UseGuards(CsrfGuard)
   @Patch(':id')
   @ApiOperation({
     summary: 'Update snippet',
@@ -169,7 +174,7 @@ export class SnippetController {
     description: 'Snippet not found.',
   })
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateSnippetDto: UpdateSnippetDto,
     @CurrentUser('id') userId: string,
   ): Promise<SnippetResponseDto> {
@@ -180,6 +185,7 @@ export class SnippetController {
   //////////////// DELETE /snippets/:id ////////////////////
   //////////////////////////////////////////////////////////
 
+  @UseGuards(CsrfGuard)
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -204,7 +210,7 @@ export class SnippetController {
     description: 'Snippet not found.',
   })
   async remove(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('id') userId: string,
   ): Promise<{ message: string }> {
     await this.deleteSnippetService.remove(id, userId);

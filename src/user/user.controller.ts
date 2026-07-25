@@ -7,6 +7,8 @@ import {
   Param,
   Delete,
   Query,
+  UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -22,12 +24,20 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { FilterUsersDto } from './dto/filter-users.dto';
 import { UserResponseDto, UsersResponseDto } from '../common/dto';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { UserRoleEnum } from './enums/UserRole.enum';
+import { CsrfGuard } from '../auth/guards/csrf.guard';
 
 @ApiTags('Users')
+@ApiCookieAuth()
+@UseGuards(RolesGuard)
+@Roles(UserRoleEnum.ADMIN)
 @Controller('user')
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
+  @UseGuards(CsrfGuard)
   @Post()
   @ApiOperation({
     summary: 'Create a new user',
@@ -42,6 +52,10 @@ export class UserController {
   @ApiResponse({
     status: 400,
     description: 'Validation failed.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Admin role required.',
   })
   @ApiResponse({
     status: 409,
@@ -66,6 +80,10 @@ export class UserController {
     status: 400,
     description: 'Invalid query parameters.',
   })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Admin role required.',
+  })
   findAll(@Query() filters: FilterUsersDto) {
     return this.userService.findAll(filters);
   }
@@ -86,13 +104,18 @@ export class UserController {
     type: UserResponseDto,
   })
   @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Admin role required.',
+  })
+  @ApiResponse({
     status: 404,
     description: 'User not found.',
   })
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.userService.findOne(id);
   }
 
+  @UseGuards(CsrfGuard)
   @Patch(':id')
   @ApiOperation({
     summary: 'Update user',
@@ -111,13 +134,18 @@ export class UserController {
     type: UserResponseDto,
   })
   @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Admin role required.',
+  })
+  @ApiResponse({
     status: 404,
     description: 'User not found.',
   })
-  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() updateUserDto: UpdateUserDto) {
     return this.userService.update(id, updateUserDto);
   }
 
+  @UseGuards(CsrfGuard)
   @Delete(':id')
   @ApiOperation({
     summary: 'Delete user',
@@ -134,10 +162,14 @@ export class UserController {
     description: 'User deleted successfully.',
   })
   @ApiResponse({
+    status: 403,
+    description: 'Forbidden. Admin role required.',
+  })
+  @ApiResponse({
     status: 404,
     description: 'User not found.',
   })
-  remove(@Param('id') id: string) {
+  remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.userService.remove(id);
   }
 }

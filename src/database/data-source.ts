@@ -14,7 +14,7 @@ export const AppDataSource = new DataSource({
 
   synchronize: false,
 
-  ssl: {
-    rejectUnauthorized: false,
-  },
+  ssl: process.env.NODE_ENV === 'production'
+    ? { rejectUnauthorized: true, ca: process.env.DB_CA_CERT }
+    : { rejectUnauthorized: false },
 } as DataSourceOptions);

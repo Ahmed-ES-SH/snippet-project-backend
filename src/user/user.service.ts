@@ -7,6 +7,7 @@ import { Repository } from 'typeorm';
 import { FindAllUsersService } from './services/findAllUsers.service';
 import { FilterUsersDto } from './dto/filter-users.dto';
 import { UsersResponse } from './interfaces/users-response.interface';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UserService {
@@ -16,8 +17,11 @@ export class UserService {
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const user = this.userRepository.create(createUserDto);
-
+    const { password, ...rest } = createUserDto;
+    const user = this.userRepository.create({
+      ...rest,
+      password: password ? await bcrypt.hash(password, 12) : null,
+    });
     return this.userRepository.save(user);
   }
 
@@ -52,8 +56,15 @@ export class UserService {
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User | null> {
-    await this.userRepository.update(id, updateUserDto);
+    const { password, ...rest } = updateUserDto;
 
+    const updateData: Record<string, unknown> = { ...rest };
+
+    if (password !== undefined) {
+      updateData.password = password ? await bcrypt.hash(password, 12) : null;
+    }
+
+    await this.userRepository.update(id, updateData);
     return this.findOne(id);
   }
 

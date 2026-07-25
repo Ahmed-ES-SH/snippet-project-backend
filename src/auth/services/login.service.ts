@@ -5,13 +5,6 @@ import { UserService } from '../../user/user.service';
 import { SessionService } from '../../session/session.service';
 import { TokenService } from './token.service';
 
-///////////////////////////////////////////////////////////////////
-////////////////////// Login Service /////////////////////////////
-///////////////////////////////////////////////////////////////////
-// Handles user authentication with email/password credentials.
-// Validates user status, generates tokens, and manages sessions.
-///////////////////////////////////////////////////////////////////
-
 @Injectable()
 export class LoginService {
   constructor(
@@ -20,25 +13,17 @@ export class LoginService {
     private readonly sessionService: SessionService,
   ) {}
 
-  /////////////////////////////////////////////////////////////////
-  ////////////////////// Authenticate User ///////////////////////
-  /////////////////////////////////////////////////////////////////
-  // Validates credentials, checks account status, generates tokens,
-  // manages session limit (max 10), and returns user with tokens.
-  /////////////////////////////////////////////////////////////////
-  async login(loginDto: LoginDTO) {
+  async login(
+    loginDto: LoginDTO,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
     const { email, password } = loginDto;
 
     const user = await this.userService.findByEmail(email);
 
-    if (!user) {
+    if (!user || !user.password) {
       throw new UnauthorizedException('Invalid credentials.');
-    }
-
-    if (!user.password) {
-      throw new UnauthorizedException(
-        'This account does not support password login.',
-      );
     }
 
     const passwordMatches = await bcrypt.compare(password, user.password);
@@ -70,6 +55,8 @@ export class LoginService {
       user,
       refreshToken: tokens.refreshToken,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      ipAddress,
+      userAgent,
     });
 
     return {

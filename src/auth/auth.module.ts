@@ -21,7 +21,6 @@ import { TokenService } from './services/token.service';
 import { EmailVerificationService } from './services/email-verification.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { JwtRefreshStrategy } from './strategies/jwt-refresh.strategy';
-import { LocalStrategy } from './strategies/local.strategy';
 import { GoogleStrategy } from './strategies/google.strategy';
 import { GithubStrategy } from './strategies/github.strategy';
 import { PasswordResetService } from './services/password-reset.service';
@@ -49,7 +48,6 @@ import { CsrfGuard } from './guards/csrf.guard';
 
     JwtStrategy,
     JwtRefreshStrategy,
-    LocalStrategy,
     GoogleStrategy,
     GithubStrategy,
 

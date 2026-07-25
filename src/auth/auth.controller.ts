@@ -138,9 +138,14 @@ export class AuthController {
   })
   async login(
     @Body() loginDto: LoginDTO,
+    @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const { user, tokens } = await this.authService.login(loginDto);
+    const { user, tokens } = await this.authService.login(
+      loginDto,
+      request.ip,
+      request.headers['user-agent'],
+    );
 
     this.setAuthCookies(response, tokens.accessToken, tokens.refreshToken);
 

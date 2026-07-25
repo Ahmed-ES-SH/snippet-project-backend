@@ -18,7 +18,7 @@ export class FindSnippetService {
   async findOne(id: string, ownerId: string): Promise<Snippet> {
     const snippet = await this.snippetRepository.findOne({
       where: { id, ownerId },
-      relations: ['tags'],
+      relations: { tags: true },
     });
 
     if (!snippet) {
@@ -31,7 +31,7 @@ export class FindSnippetService {
   async findAll(ownerId: string): Promise<Snippet[]> {
     return this.snippetRepository.find({
       where: { ownerId },
-      relations: ['tags'],
+      relations: { tags: true },
       order: { createdAt: 'DESC' },
     });
   }
