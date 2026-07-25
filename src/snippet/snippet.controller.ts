@@ -5,10 +5,11 @@ import {
   Body,
   Patch,
   Delete,
-  Param,
+  Query,
   HttpCode,
   HttpStatus,
   UseInterceptors,
+  UseGuards,
   ClassSerializerInterceptor,
   UseGuards,
   ParseUUIDPipe,
@@ -20,11 +21,15 @@ import {
   ApiBody,
   ApiParam,
   ApiCookieAuth,
+  ApiQuery,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 
 import { CreateSnippetDto } from './dto/create-snippet.dto';
 import { UpdateSnippetDto } from './dto/update-snippet.dto';
+import { FindSnippetsQueryDto } from './dto/find-snippets-query.dto';
 import { SnippetResponseDto } from './dto/snippet-response.dto';
+import { SnippetsResponseDto } from './dto/snippets-response.dto';
 import { CreateSnippetService } from './services/create-snippet.service';
 import { FindSnippetService } from './services/find-snippet.service';
 import { UpdateSnippetService } from './services/update-snippet.service';
@@ -32,9 +37,12 @@ import { DeleteSnippetService } from './services/delete-snippet.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { SnippetLoggingInterceptor } from './interceptors/snippet-logging.interceptor';
 import { CsrfGuard } from '../auth/guards/csrf.guard';
+import { SnippetOwnershipGuard } from './guards/snippet-ownership.guard';
+import { Snippet } from './decorators/snippet.decorator';
+import { Snippet as SnippetEntity } from './entities/snippet.entity';
 
 //////////////////////////////////////////////////////////
-///////////////// Snippet Controller //////////////////////
+///////////////////// Snippet Controller //////////////////////
 //////////////////////////////////////////////////////////
 
 @ApiTags('Snippets')
@@ -56,6 +64,7 @@ export class SnippetController {
   @UseGuards(CsrfGuard)
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Create a new snippet',
     description: 'Creates a new code snippet with optional tags.',
@@ -88,12 +97,28 @@ export class SnippetController {
   @Get()
   @ApiOperation({
     summary: 'List user snippets',
-    description: 'Retrieves all snippets owned by the authenticated user.',
+    description:
+      'Retrieves paginated snippets owned by the authenticated user. ' +
+      'The meta block includes hasNextPage and hasPreviousPage for client-side navigation.',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Page number (min 1)',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Items per page (1–100, default 20)',
+    example: 20,
   })
   @ApiResponse({
     status: 200,
-    description: 'List of user snippets.',
-    type: [SnippetResponseDto],
+    description:
+      'Paginated list of user snippets. ' +
+      'meta.hasNextPage / meta.hasPreviousPage enable stable client-side paging.',
+    type: SnippetsResponseDto,
   })
   @ApiResponse({
     status: 401,
@@ -101,8 +126,9 @@ export class SnippetController {
   })
   async findAll(
     @CurrentUser('id') userId: string,
-  ): Promise<SnippetResponseDto[]> {
-    return this.findSnippetService.findAll(userId);
+    @Query() query: FindSnippetsQueryDto,
+  ): Promise<SnippetsResponseDto> {
+    return this.findSnippetService.findAll(userId, query);
   }
 
   //////////////////////////////////////////////////////////
@@ -110,6 +136,7 @@ export class SnippetController {
   //////////////////////////////////////////////////////////
 
   @Get(':id')
+  @UseGuards(SnippetOwnershipGuard)
   @ApiOperation({
     summary: 'Get snippet by ID',
     description: 'Retrieves a single snippet by its identifier.',
@@ -132,11 +159,8 @@ export class SnippetController {
     status: 404,
     description: 'Snippet not found.',
   })
-  async findOne(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser('id') userId: string,
-  ): Promise<SnippetResponseDto> {
-    return this.findSnippetService.findOne(id, userId);
+  findOne(@Snippet() snippet: SnippetEntity): SnippetResponseDto {
+    return this.findSnippetService.findOne(snippet);
   }
 
   //////////////////////////////////////////////////////////
@@ -145,6 +169,8 @@ export class SnippetController {
 
   @UseGuards(CsrfGuard)
   @Patch(':id')
+  @UseGuards(SnippetOwnershipGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Update snippet',
     description:
@@ -174,11 +200,10 @@ export class SnippetController {
     description: 'Snippet not found.',
   })
   async update(
-    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateSnippetDto: UpdateSnippetDto,
-    @CurrentUser('id') userId: string,
+    @Snippet() snippet: SnippetEntity,
   ): Promise<SnippetResponseDto> {
-    return this.updateSnippetService.update(id, userId, updateSnippetDto);
+    return this.updateSnippetService.update(updateSnippetDto, snippet);
   }
 
   //////////////////////////////////////////////////////////
@@ -187,7 +212,9 @@ export class SnippetController {
 
   @UseGuards(CsrfGuard)
   @Delete(':id')
+  @UseGuards(SnippetOwnershipGuard)
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Delete snippet',
     description: 'Permanently deletes a snippet.',
@@ -210,10 +237,9 @@ export class SnippetController {
     description: 'Snippet not found.',
   })
   async remove(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser('id') userId: string,
+    @Snippet() snippet: SnippetEntity,
   ): Promise<{ message: string }> {
-    await this.deleteSnippetService.remove(id, userId);
+    await this.deleteSnippetService.remove(snippet);
     return { message: 'Snippet deleted successfully' };
   }
 }

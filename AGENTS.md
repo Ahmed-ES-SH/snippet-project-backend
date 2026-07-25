@@ -195,7 +195,7 @@ Defaults:
 
 ```
 page = 1
-limit = 10
+limit = 20
 ```
 
 Maximum limit:
@@ -261,7 +261,7 @@ Collection responses should return:
   "data": [],
   "meta": {
     "page": 1,
-    "limit": 10,
+    "limit": 20,
     "total": 0,
     "totalPages": 0
   }
@@ -410,18 +410,19 @@ Keep files organized using those sections when appropriate.
 ---
 
 <!-- SPECKIT START -->
-# Active Feature: Authenticated Snippet CRUD
+# Active Feature: Dashboard API
 
-**Specification**: specs/001-snippet-management/spec.md
-**Implementation Plan**: specs/001-snippet-management/plan/IMPL_PLAN.md
-**Data Model**: specs/001-snippet-management/plan/data-model.md
-**API Contracts**: specs/001-snippet-management/plan/contracts/snippet-api.md
+**Specification**: specs/005-dashboard-api/spec.md
+**Implementation Plan**: specs/005-dashboard-api/plan/IMPL_PLAN.md
+**Data Model**: specs/005-dashboard-api/plan/data-model.md
+**API Contracts**: specs/005-dashboard-api/plan/contracts/dashboard-api.md
 
 ## Quick Reference
 
-- Module: `src/snippet/`
-- Entities: Snippet, Tag
-- Endpoints: CRUD at `/api/v1/snippets`
-- Authentication: Required (JWT)
-- Ownership: Enforced at service layer
+- Composes with: `specs/001-snippet-management` (CRUD + ownership), `specs/002-snippet-search-query-engine`, `specs/003-snippet-pagination`, `specs/004-public-snippet-sharing`
+- Module: `src/dashboard/`
+- Endpoint: `GET /api/v1/dashboard` (authenticated)
+- Scope: Read-only aggregation of user's snippets — counts, language ranking, tag ranking, recent activity
+- Performance: under 500ms at p95 for up to 10,000 snippets per user
+- Ownership: All data scoped to authenticated user's `ownerId`
 <!-- SPECKIT END -->

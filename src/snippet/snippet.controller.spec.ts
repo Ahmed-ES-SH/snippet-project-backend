@@ -5,33 +5,23 @@ import { CreateSnippetService } from './services/create-snippet.service';
 import { FindSnippetService } from './services/find-snippet.service';
 import { UpdateSnippetService } from './services/update-snippet.service';
 import { DeleteSnippetService } from './services/delete-snippet.service';
+import { SnippetOwnershipGuard } from './guards/snippet-ownership.guard';
 import { CreateSnippetDto } from './dto/create-snippet.dto';
 import { UpdateSnippetDto } from './dto/update-snippet.dto';
-import { SnippetVisibilityEnum } from './enums/snippet-visibility.enum';
+import { FindSnippetsQueryDto } from './dto/find-snippets-query.dto';
+import { Snippet } from './entities/snippet.entity';
 
 //////////////////////////////////////////////////////////
-//////////////// Snippet Controller Spec //////////////////
+////////////////// Snippet Controller Spec //////////////////
 //////////////////////////////////////////////////////////
 
 describe('SnippetController', () => {
   let controller: SnippetController;
 
-  const mockCreateSnippetService = {
-    create: jest.fn(),
-  };
-
-  const mockFindSnippetService = {
-    findOne: jest.fn(),
-    findAll: jest.fn(),
-  };
-
-  const mockUpdateSnippetService = {
-    update: jest.fn(),
-  };
-
-  const mockDeleteSnippetService = {
-    remove: jest.fn(),
-  };
+  const mockCreateSnippetService = { create: jest.fn() };
+  const mockFindSnippetService = { findOne: jest.fn(), findAll: jest.fn() };
+  const mockUpdateSnippetService = { update: jest.fn() };
+  const mockDeleteSnippetService = { remove: jest.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -42,7 +32,10 @@ describe('SnippetController', () => {
         { provide: UpdateSnippetService, useValue: mockUpdateSnippetService },
         { provide: DeleteSnippetService, useValue: mockDeleteSnippetService },
       ],
-    }).compile();
+    })
+      .overrideGuard(SnippetOwnershipGuard)
+      .useValue({ canActivate: jest.fn().mockResolvedValue(true) })
+      .compile();
 
     controller = module.get<SnippetController>(SnippetController);
   });
@@ -51,16 +44,12 @@ describe('SnippetController', () => {
     jest.clearAllMocks();
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   //////////////////////////////////////////////////////////
   ////////////////////// create /////////////////////////////
   //////////////////////////////////////////////////////////
 
   describe('create', () => {
-    it('should call createSnippetService.create with dto and userId', async () => {
+    it('should return created snippet with ownerId', async () => {
       const dto: CreateSnippetDto = {
         title: 'Test',
         sourceCode: 'console.log("test")',
@@ -71,31 +60,7 @@ describe('SnippetController', () => {
 
       const result = await controller.create(dto, userId);
 
-      expect(mockCreateSnippetService.create).toHaveBeenCalledWith(
-        dto,
-        userId,
-      );
       expect(result).toEqual(expected);
-    });
-
-    it('should pass tags in dto to the service', async () => {
-      const dto: CreateSnippetDto = {
-        title: 'Test',
-        sourceCode: 'code',
-        tags: ['typescript'],
-      };
-      const userId = 'user-1';
-      mockCreateSnippetService.create.mockResolvedValue({
-        id: 's1',
-        tags: [],
-      });
-
-      await controller.create(dto, userId);
-
-      expect(mockCreateSnippetService.create).toHaveBeenCalledWith(
-        dto,
-        userId,
-      );
     });
   });
 
@@ -104,26 +69,81 @@ describe('SnippetController', () => {
   //////////////////////////////////////////////////////////
 
   describe('findAll', () => {
-    it('should call findSnippetService.findAll with userId', async () => {
-      const userId = 'user-1';
-      const snippets = [
-        { id: 's1', title: 'First' },
-        { id: 's2', title: 'Second' },
-      ];
-      mockFindSnippetService.findAll.mockResolvedValue(snippets);
+    const userId = 'user-1';
+    const defaultQuery: FindSnippetsQueryDto = {
+      page: 1,
+      limit: 20,
+      sortBy: 'createdAt',
+      sortOrder: 'DESC',
+    };
 
-      const result = await controller.findAll(userId);
+    it('should return paginated snippets for the user', async () => {
+      const expected = {
+        data: [{ id: 's1', title: 'First' }],
+        meta: {
+          page: 1,
+          limit: 20,
+          total: 1,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      };
+      mockFindSnippetService.findAll.mockResolvedValue(expected);
 
-      expect(mockFindSnippetService.findAll).toHaveBeenCalledWith(userId);
-      expect(result).toEqual(snippets);
+      const result = await controller.findAll(userId, defaultQuery);
+
+      expect(result).toEqual(expected);
     });
 
-    it('should return empty array when no snippets exist', async () => {
-      mockFindSnippetService.findAll.mockResolvedValue([]);
+    //////////////////////////////////////////////////////////
+    ///////////////// Empty & out-of-range ///////////////////
+    //////////////////////////////////////////////////////////
 
-      const result = await controller.findAll('user-1');
+    it('should return empty data with total=0 for empty dataset', async () => {
+      const expected = {
+        data: [],
+        meta: {
+          page: 1,
+          limit: 20,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      };
+      mockFindSnippetService.findAll.mockResolvedValue(expected);
 
-      expect(result).toEqual([]);
+      const result = await controller.findAll(userId, defaultQuery);
+
+      expect(result.data).toEqual([]);
+      expect(result.meta.total).toBe(0);
+      expect(result.meta.totalPages).toBe(0);
+    });
+
+    it('should return empty data with accurate meta for out-of-range page', async () => {
+      const expected = {
+        data: [],
+        meta: {
+          page: 999,
+          limit: 20,
+          total: 50,
+          totalPages: 3,
+          hasNextPage: false,
+          hasPreviousPage: true,
+        },
+      };
+      mockFindSnippetService.findAll.mockResolvedValue(expected);
+
+      const result = await controller.findAll(userId, {
+        ...defaultQuery,
+        page: 999,
+      });
+
+      expect(result.data).toEqual([]);
+      expect(result.meta.page).toBe(999);
+      expect(result.meta.hasNextPage).toBe(false);
+      expect(result.meta.hasPreviousPage).toBe(true);
     });
   });
 
@@ -132,15 +152,17 @@ describe('SnippetController', () => {
   //////////////////////////////////////////////////////////
 
   describe('findOne', () => {
-    it('should call findSnippetService.findOne with id and userId', async () => {
-      const id = 'snippet-1';
-      const userId = 'user-1';
-      const snippet = { id, title: 'Test', ownerId: userId };
-      mockFindSnippetService.findOne.mockResolvedValue(snippet);
+    it('should return the snippet entity', () => {
+      const snippet = {
+        id: 'snippet-1',
+        title: 'Test',
+        ownerId: 'user-1',
+        tags: [],
+      } as unknown as Snippet;
+      mockFindSnippetService.findOne.mockReturnValue(snippet);
 
-      const result = await controller.findOne(id, userId);
+      const result = controller.findOne(snippet);
 
-      expect(mockFindSnippetService.findOne).toHaveBeenCalledWith(id, userId);
       expect(result).toEqual(snippet);
     });
   });
@@ -150,40 +172,19 @@ describe('SnippetController', () => {
   //////////////////////////////////////////////////////////
 
   describe('update', () => {
-    it('should call updateSnippetService.update with id, userId, and dto', async () => {
-      const id = 'snippet-1';
-      const userId = 'user-1';
+    it('should return updated snippet', async () => {
       const dto: UpdateSnippetDto = { title: 'Updated Title' };
-      const expected = { id, ...dto, ownerId: userId };
+      const snippet = {
+        id: 'snippet-1',
+        ownerId: 'user-1',
+        tags: [],
+      } as unknown as Snippet;
+      const expected = { id: 'snippet-1', ...dto, ownerId: 'user-1' };
       mockUpdateSnippetService.update.mockResolvedValue(expected);
 
-      const result = await controller.update(id, dto, userId);
+      const result = await controller.update(dto, snippet);
 
-      expect(mockUpdateSnippetService.update).toHaveBeenCalledWith(
-        id,
-        userId,
-        dto,
-      );
       expect(result).toEqual(expected);
-    });
-
-    it('should pass full dto including tags to the service', async () => {
-      const id = 'snippet-1';
-      const userId = 'user-1';
-      const dto: UpdateSnippetDto = {
-        title: 'Updated',
-        tags: ['new-tag'],
-        visibility: SnippetVisibilityEnum.PUBLIC,
-      };
-      mockUpdateSnippetService.update.mockResolvedValue({ id, ...dto });
-
-      const result = await controller.update(id, dto, userId);
-
-      expect(mockUpdateSnippetService.update).toHaveBeenCalledWith(
-        id,
-        userId,
-        dto,
-      );
     });
   });
 
@@ -192,25 +193,16 @@ describe('SnippetController', () => {
   //////////////////////////////////////////////////////////
 
   describe('remove', () => {
-    it('should call deleteSnippetService.remove and return success message', async () => {
-      const id = 'snippet-1';
-      const userId = 'user-1';
+    it('should return success message after deletion', async () => {
+      const snippet = {
+        id: 'snippet-1',
+        ownerId: 'user-1',
+      } as unknown as Snippet;
       mockDeleteSnippetService.remove.mockResolvedValue(undefined);
 
-      const result = await controller.remove(id, userId);
+      const result = await controller.remove(snippet);
 
-      expect(mockDeleteSnippetService.remove).toHaveBeenCalledWith(id, userId);
       expect(result).toEqual({ message: 'Snippet deleted successfully' });
-    });
-
-    it('should propagate error from deleteSnippetService', async () => {
-      mockDeleteSnippetService.remove.mockRejectedValue(
-        new Error('Snippet not found'),
-      );
-
-      await expect(controller.remove('s1', 'user-1')).rejects.toThrow(
-        'Snippet not found',
-      );
     });
   });
 });

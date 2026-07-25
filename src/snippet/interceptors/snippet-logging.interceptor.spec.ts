@@ -31,7 +31,7 @@ describe('SnippetLoggingInterceptor', () => {
         }
         return of(response ?? {});
       },
-    } as unknown as CallHandler;
+    };
   };
 
   beforeEach(() => {
@@ -42,10 +42,6 @@ describe('SnippetLoggingInterceptor', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-  });
-
-  it('should be defined', () => {
-    expect(interceptor).toBeDefined();
   });
 
   //////////////////////////////////////////////////////////

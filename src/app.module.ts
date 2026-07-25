@@ -10,10 +10,11 @@ import { UserModule } from './user/user.module';
 import { SessionModule } from './session/session.module';
 import { MailModule } from './mail/mail.module';
 import { SnippetModule } from './snippet/snippet.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
-import { ThrottlerModule } from '@nestjs/throttler';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -25,11 +26,13 @@ import { ThrottlerGuard } from '@nestjs/throttler';
         limit: 5,
       },
     ]),
+    ScheduleModule.forRoot(),
     AuthModule,
     UserModule,
     SessionModule,
     MailModule,
     SnippetModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [
