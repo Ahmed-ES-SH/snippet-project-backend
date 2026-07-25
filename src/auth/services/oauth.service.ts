@@ -3,13 +3,6 @@ import { SessionService } from '../../session/session.service';
 import { UserService } from '../../user/user.service';
 import { TokenService } from './token.service';
 
-///////////////////////////////////////////////////////////////////
-////////////////////// OAuth Service /////////////////////////////
-///////////////////////////////////////////////////////////////////
-// Handles OAuth authentication for Google and GitHub providers.
-// Links existing accounts or creates new ones during OAuth flow.
-///////////////////////////////////////////////////////////////////
-
 export interface OAuthProfile {
   provider: 'google' | 'github';
   providerId: string;
@@ -17,6 +10,7 @@ export interface OAuthProfile {
   firstName: string;
   lastName: string;
   avatar?: string;
+  emailVerified?: boolean;
 }
 
 @Injectable()
@@ -27,13 +21,6 @@ export class OAuthService {
     private readonly sessionService: SessionService,
   ) {}
 
-  /////////////////////////////////////////////////////////////////
-  ////////////////////// OAuth Login /////////////////////////////
-  /////////////////////////////////////////////////////////////////
-  // Finds existing user by provider ID or email, links accounts
-  // if needed, creates new user if not found, generates tokens,
-  // and creates session.
-  /////////////////////////////////////////////////////////////////
   async login(profile: OAuthProfile) {
     let user = await this.userService.findByProvider(
       profile.provider,
@@ -48,6 +35,12 @@ export class OAuthService {
       user = await this.userService.findByEmail(profile.email);
 
       if (user) {
+        if (profile.emailVerified === false) {
+          throw new UnauthorizedException(
+            'Email address is not verified with the provider.',
+          );
+        }
+
         await this.userService.update(user.id, {
           [`${profile.provider}Id`]: profile.providerId,
         });

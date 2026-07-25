@@ -9,16 +9,6 @@ import { Repository } from 'typeorm';
 
 import { Snippet } from '../entities/snippet.entity';
 
-//////////////////////////////////////////////////////////
-//////////////// Snippet Ownership Guard ///////////////////
-//////////////////////////////////////////////////////////
-
-interface AuthenticatedRequest {
-  user: { id: string };
-  params: { id: string };
-  snippet?: Snippet;
-}
-
 @Injectable()
 export class SnippetOwnershipGuard implements CanActivate {
   constructor(
@@ -27,16 +17,16 @@ export class SnippetOwnershipGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const { user, params } = request;
+    const request = context.switchToHttp().getRequest();
+    const user = request.user;
+    const snippetId = request.params.id;
 
-    if (!user || !params.id) {
+    if (!user || !snippetId) {
       throw new NotFoundException('Snippet not found');
     }
 
     const snippet = await this.snippetRepository.findOne({
-      where: { id: params.id, ownerId: user.id },
-      relations: { tags: true },
+      where: { id: snippetId, ownerId: user.id },
     });
 
     if (!snippet) {

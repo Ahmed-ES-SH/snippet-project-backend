@@ -12,6 +12,7 @@ import { JwtService } from '@nestjs/jwt';
 export interface JwtPayload {
   sub: string;
   email: string;
+  tokenVersion?: number;
 }
 
 export interface Tokens {

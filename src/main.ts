@@ -6,6 +6,9 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { ConfigService } from '@nestjs/config';
+import helmet from 'helmet';
 
 import cookieParser from 'cookie-parser';
 ////////////////////////////////////////////////////////
@@ -19,6 +22,8 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule);
 
+  app.useGlobalFilters(new AllExceptionsFilter());
+
   //////////////////////////////////////////////////////////
   ////////////////// Global Validation /////////////////////
   //////////////////////////////////////////////////////////
@@ -27,13 +32,17 @@ async function bootstrap() {
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
     }),
   );
 
   app.use(cookieParser());
+  app.use(helmet());
 
+  const configService = app.get(ConfigService);
   app.enableCors({
-    origin: 'http://localhost:3000',
+    origin: configService.getOrThrow<string>('FRONTEND_URL'),
     credentials: true,
   });
 

@@ -1,4 +1,3 @@
-import * as bcrypt from 'bcrypt';
 import {
   BadRequestException,
   Injectable,
@@ -10,13 +9,6 @@ import { SessionService } from '../../session/session.service';
 import { UserService } from '../../user/user.service';
 import { TokenService } from './token.service';
 
-///////////////////////////////////////////////////////////////////
-////////////////////// Password Reset Service ////////////////////
-///////////////////////////////////////////////////////////////////
-// Handles password reset flow including sending reset emails and
-// validating reset tokens to update passwords.
-///////////////////////////////////////////////////////////////////
-
 @Injectable()
 export class PasswordResetService {
   constructor(
@@ -27,14 +19,9 @@ export class PasswordResetService {
     private readonly configService: ConfigService,
   ) {}
 
-  //////////////////////////////////////////////////////////
-  ////////////// Send Password Reset Email /////////////////
-  //////////////////////////////////////////////////////////
-
   async sendResetEmail(email: string): Promise<void> {
     const user = await this.userService.findByEmail(email);
 
-    // لا نكشف وجود الحساب أو عدمه
     if (!user) {
       return;
     }
@@ -42,6 +29,7 @@ export class PasswordResetService {
     const token = this.tokenService.generatePasswordResetToken({
       sub: user.id,
       email: user.email,
+      tokenVersion: user.tokenVersion,
     });
 
     const resetUrl = `${this.configService.getOrThrow<string>(
@@ -55,22 +43,24 @@ export class PasswordResetService {
     );
   }
 
-  //////////////////////////////////////////////////////////
-  ////////////////// Reset Password ////////////////////////
-  //////////////////////////////////////////////////////////
-
   async resetPassword(token: string, newPassword: string): Promise<void> {
     const payload = this.tokenService.verifyPasswordResetToken(token);
 
-    const user = await this.userService.findOne(payload.sub);
+    const user = await this.userService.findByEmail(payload.email);
 
     if (!user) {
       throw new NotFoundException('User not found.');
     }
 
-    const hashedPassword = await bcrypt.hash(newPassword, 12);
+    if (!user.password) {
+      throw new BadRequestException('This account does not use password login.');
+    }
 
-    const isSamePassword = await bcrypt.compare(newPassword, user.password!);
+    if (payload.tokenVersion !== undefined && payload.tokenVersion !== user.tokenVersion) {
+      throw new BadRequestException('Reset token has already been used.');
+    }
+
+    const isSamePassword = await require('bcrypt').compare(newPassword, user.password);
 
     if (isSamePassword) {
       throw new BadRequestException(
@@ -79,10 +69,10 @@ export class PasswordResetService {
     }
 
     await this.userService.update(user.id, {
-      password: hashedPassword,
+      password: newPassword,
+      tokenVersion: user.tokenVersion + 1,
     });
 
-    // تسجيل خروج جميع الأجهزة
     await this.sessionService.deleteUserSessions(user.id);
   }
 }

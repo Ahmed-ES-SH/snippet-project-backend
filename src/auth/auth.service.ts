@@ -53,8 +53,8 @@ export class AuthService {
   /////////////////////////////////////////////////////////////////
   // Delegates user authentication to LoginService.
   /////////////////////////////////////////////////////////////////
-  async login(loginDto: LoginDTO) {
-    return this.loginService.login(loginDto);
+  async login(loginDto: LoginDTO, ipAddress?: string, userAgent?: string) {
+    return this.loginService.login(loginDto, ipAddress, userAgent);
   }
 
   /////////////////////////////////////////////////////////////////

@@ -27,6 +27,7 @@ export class Session {
   })
   user: User;
 
+  @Index({ unique: true })
   @Column()
   refreshToken: string;
 

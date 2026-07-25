@@ -1,8 +1,10 @@
 import { PartialType } from '@nestjs/swagger';
+import { IsInt, IsOptional, Min } from 'class-validator';
 import { CreateUserDto } from './create-user.dto';
 
-//////////////////////////////////////////////////////////
-//////////////////// Update User DTO /////////////////////
-//////////////////////////////////////////////////////////
-
-export class UpdateUserDto extends PartialType(CreateUserDto) {}
+export class UpdateUserDto extends PartialType(CreateUserDto) {
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  tokenVersion?: number;
+}

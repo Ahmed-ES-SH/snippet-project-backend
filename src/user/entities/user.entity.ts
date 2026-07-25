@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Exclude } from 'class-transformer';
 
 import { UserRoleEnum } from '../enums/UserRole.enum';
 import { Session } from '../../session/entities/session.entity';
@@ -24,6 +25,7 @@ export class User {
   })
   email: string;
 
+  @Exclude()
   @Column({
     type: 'varchar',
     length: 255,
@@ -69,6 +71,12 @@ export class User {
     default: true,
   })
   isActive: boolean;
+
+  @Column({
+    type: 'int',
+    default: 0,
+  })
+  tokenVersion: number;
 
   @Column({
     type: 'timestamptz',

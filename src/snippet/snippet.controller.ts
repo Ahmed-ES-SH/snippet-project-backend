@@ -11,6 +11,7 @@ import {
   UseInterceptors,
   UseGuards,
   ClassSerializerInterceptor,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -34,6 +35,7 @@ import { UpdateSnippetService } from './services/update-snippet.service';
 import { DeleteSnippetService } from './services/delete-snippet.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { SnippetLoggingInterceptor } from './interceptors/snippet-logging.interceptor';
+import { CsrfGuard } from '../auth/guards/csrf.guard';
 import { SnippetOwnershipGuard } from './guards/snippet-ownership.guard';
 import { Snippet } from './decorators/snippet.decorator';
 import { Snippet as SnippetEntity } from './entities/snippet.entity';
@@ -58,6 +60,7 @@ export class SnippetController {
   ///////////////////// POST /snippets /////////////////////
   //////////////////////////////////////////////////////////
 
+  @UseGuards(CsrfGuard)
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
@@ -163,6 +166,7 @@ export class SnippetController {
   //////////////// PATCH /snippets/:id /////////////////////
   //////////////////////////////////////////////////////////
 
+  @UseGuards(CsrfGuard)
   @Patch(':id')
   @UseGuards(SnippetOwnershipGuard)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
@@ -205,6 +209,7 @@ export class SnippetController {
   //////////////// DELETE /snippets/:id ////////////////////
   //////////////////////////////////////////////////////////
 
+  @UseGuards(CsrfGuard)
   @Delete(':id')
   @UseGuards(SnippetOwnershipGuard)
   @HttpCode(HttpStatus.OK)

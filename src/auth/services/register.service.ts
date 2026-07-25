@@ -1,15 +1,7 @@
-import * as bcrypt from 'bcrypt';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { UserService } from '../../user/user.service';
 import { RegisterDTO } from '../dto/register.dto';
 import { EmailVerificationService } from './email-verification.service';
-
-///////////////////////////////////////////////////////////////////
-////////////////////// Register Service //////////////////////////
-///////////////////////////////////////////////////////////////////
-// Handles new user registration including email uniqueness check,
-// password hashing, and sending verification email.
-///////////////////////////////////////////////////////////////////
 
 @Injectable()
 export class RegisterService {
@@ -18,12 +10,6 @@ export class RegisterService {
     private readonly emailVerificationService: EmailVerificationService,
   ) {}
 
-  /////////////////////////////////////////////////////////////////
-  ////////////////////// Register User ///////////////////////////
-  /////////////////////////////////////////////////////////////////
-  // Validates email uniqueness, hashes password, creates user,
-  // and sends verification email.
-  /////////////////////////////////////////////////////////////////
   async register(registerDto: RegisterDTO) {
     const { email, password, firstName, lastName, avatar } = registerDto;
 
@@ -36,11 +22,9 @@ export class RegisterService {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 12);
-
     const user = await this.userService.create({
       email,
-      password: hashedPassword,
+      password,
       firstName,
       lastName,
       avatar,

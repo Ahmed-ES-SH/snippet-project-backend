@@ -38,6 +38,7 @@ export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
     profile: Profile,
   ) {
     const email = profile.emails?.[0]?.value;
+    const emailVerified = (profile.emails?.[0] as Record<string, unknown>)?.verified === true;
 
     if (!email) {
       throw new Error('GitHub account does not have a public email.');
@@ -50,6 +51,7 @@ export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
       firstName: profile.username ?? '',
       lastName: '',
       avatar: profile.photos?.[0]?.value,
+      emailVerified,
     });
   }
 }

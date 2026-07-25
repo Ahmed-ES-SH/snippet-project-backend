@@ -13,10 +13,6 @@ import { TagCleanupService } from './services/tag-cleanup.service';
 import { SnippetOwnershipGuard } from './guards/snippet-ownership.guard';
 import { SnippetLoggingInterceptor } from './interceptors/snippet-logging.interceptor';
 
-//////////////////////////////////////////////////////////
-/////////////////// Snippet Module ///////////////////////
-//////////////////////////////////////////////////////////
-
 @Module({
   imports: [TypeOrmModule.forFeature([Snippet, Tag])],
   controllers: [SnippetController],

@@ -1,9 +1,5 @@
-import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, MinLength, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-
-//////////////////////////////////////////////////////////
-//////////////////// Create User DTO /////////////////////
-//////////////////////////////////////////////////////////
 
 export class CreateUserDto {
   @ApiProperty({
@@ -19,6 +15,7 @@ export class CreateUserDto {
     example: 'securePassword123',
     minLength: 8,
   })
+  @ValidateIf((_obj, value) => value !== null)
   @IsString()
   @MinLength(8)
   password: string | null;

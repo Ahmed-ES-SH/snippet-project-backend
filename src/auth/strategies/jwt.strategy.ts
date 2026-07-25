@@ -6,18 +6,7 @@ import type { Request } from 'express';
 
 import { ACCESS_TOKEN_COOKIE } from '../auth.constants';
 import { UserService } from '../../user/user.service';
-
-///////////////////////////////////////////////////////////////////
-////////////////////// JWT Strategy //////////////////////////////
-///////////////////////////////////////////////////////////////////
-// Passport strategy for JWT access token validation.
-// Extracts access token from cookie, validates, and fetches user.
-///////////////////////////////////////////////////////////////////
-
-interface JwtPayload {
-  sub: string;
-  email: string;
-}
+import { JwtPayload } from '../services/token.service';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {

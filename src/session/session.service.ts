@@ -24,9 +24,14 @@ export class SessionService {
   /////////////////////////////////////////////////////////////////
   // Creates a new session with a hashed refresh token.
   /////////////////////////////////////////////////////////////////
-  create(session: Partial<Session>) {
-    const entity = this.sessionRepository.create(session);
-    session.refreshToken = this.hashToken(session.refreshToken!);
+  async create(session: Partial<Session> & { ipAddress?: string; userAgent?: string }): Promise<Session> {
+    const hashedToken = this.hashToken(session.refreshToken!);
+    const entity = this.sessionRepository.create({
+      ...session,
+      refreshToken: hashedToken,
+      ipAddress: session.ipAddress,
+      userAgent: session.userAgent,
+    });
     return this.sessionRepository.save(entity);
   }
 
@@ -38,7 +43,7 @@ export class SessionService {
   findByRefreshToken(refreshToken: string) {
     const hashed = this.hashToken(refreshToken);
     return this.sessionRepository.findOne({
-      where: { refreshToken: refreshToken },
+      where: { refreshToken: hashed },
       relations: {
         user: true,
       },
@@ -65,24 +70,6 @@ export class SessionService {
   /////////////////////////////////////////////////////////////////
   delete(id: string) {
     return this.sessionRepository.delete(id);
-  }
-
-  /////////////////////////////////////////////////////////////////
-  ////////////////////// Delete All User Sessions (Legacy) ///////
-  /////////////////////////////////////////////////////////////////
-  // Deletes all sessions for a user using raw SQL subquery.
-  /////////////////////////////////////////////////////////////////
-  deleteAll(userId: string) {
-    return this.sessionRepository
-      .createQueryBuilder()
-      .delete()
-      .where(
-        `userId IN (
-          SELECT id FROM users WHERE id = :userId
-        )`,
-        { userId },
-      )
-      .execute();
   }
 
   /////////////////////////////////////////////////////////////////
