@@ -6,8 +6,8 @@ import { LoginService } from './services/login.service';
 import { RegisterService } from './services/register.service';
 import { PasswordResetService } from './services/password-reset.service';
 import { EmailVerificationService } from './services/email-verification.service';
-import { TokenService } from './services/token.service';
-import { SessionService } from '../session/session.service';
+import { LogoutService } from './services/logout.service';
+import { TokenRefreshService } from './services/token-refresh.service';
 
 ///////////////////////////////////////////////////////////////////
 ////////////////////// Auth Service Spec /////////////////////////
@@ -43,25 +43,19 @@ describe('AuthService', () => {
           provide: EmailVerificationService,
           useValue: {
             verifyEmail: jest.fn(),
+            resendVerificationEmail: jest.fn(),
           },
         },
         {
-          provide: TokenService,
+          provide: LogoutService,
           useValue: {
-            verifyRefreshToken: jest.fn(),
-            generateTokens: jest.fn(),
+            logout: jest.fn(),
           },
         },
         {
-          provide: SessionService,
+          provide: TokenRefreshService,
           useValue: {
-            create: jest.fn(),
-            findByRefreshToken: jest.fn(),
-            findUserSessions: jest.fn(),
-            delete: jest.fn(),
-            deleteAll: jest.fn(),
-            deleteUserSessions: jest.fn(),
-            deleteOldestSession: jest.fn(),
+            refreshToken: jest.fn(),
           },
         },
       ],

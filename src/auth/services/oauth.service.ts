@@ -3,6 +3,14 @@ import { SessionService } from '../../session/session.service';
 import { UserService } from '../../user/user.service';
 import { TokenService } from './token.service';
 
+////////////////////////////////////////////////////////
+//////////////////// OAuth Service /////////////////////
+////////////////////////////////////////////////////////
+// Handles OAuth login flow for Google and GitHub providers.
+// Supports account creation, account linking by email,
+// and email verification enforcement from the provider.
+////////////////////////////////////////////////////////
+
 export interface OAuthProfile {
   provider: 'google' | 'github';
   providerId: string;
@@ -21,6 +29,15 @@ export class OAuthService {
     private readonly sessionService: SessionService,
   ) {}
 
+  /////////////////////////////////////////////////////////////////
+  ////////////////////// OAuth Login //////////////////////////////
+  /////////////////////////////////////////////////////////////////
+  // Authenticates a user via OAuth provider. Three paths:
+  // 1. Existing provider link — user already linked this OAuth account
+  // 2. Email match — links OAuth to existing password account (if email verified)
+  // 3. New user — creates a new account with the OAuth provider
+  // Returns the user (without password) and a token pair.
+  /////////////////////////////////////////////////////////////////
   async login(profile: OAuthProfile) {
     let user = await this.userService.findByProvider(
       profile.provider,
@@ -65,16 +82,19 @@ export class OAuthService {
     const tokens = this.tokenService.generateTokens({
       sub: user.id,
       email: user.email,
+      tokenVersion: user.tokenVersion,
     });
 
-    await this.sessionService.create({
+    await this.sessionService.createWithCap({
       user,
       refreshToken: tokens.refreshToken,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
+    const { password: _, ...safeUser } = user as any;
+
     return {
-      user,
+      user: safeUser,
       tokens,
     };
   }

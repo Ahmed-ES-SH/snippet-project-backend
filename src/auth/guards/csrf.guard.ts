@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { timingSafeEqual } from 'crypto';
 import type { Request } from 'express';
 
 ///////////////////////////////////////////////////////////////////
@@ -22,8 +23,9 @@ export class CsrfGuard implements CanActivate {
   /////////////////////////////////////////////////////////////////
   ////////////////////// Validate CSRF Token /////////////////////
   /////////////////////////////////////////////////////////////////
-  // Compares csrf_token cookie with x-csrf-token header.
-  // Throws ForbiddenException if tokens don't match or are missing.
+  // Compares csrf_token cookie with x-csrf-token header using
+  // timing-safe comparison. Throws ForbiddenException if tokens
+  // don't match or are missing.
   /////////////////////////////////////////////////////////////////
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<CsrfRequest>();
@@ -34,7 +36,8 @@ export class CsrfGuard implements CanActivate {
     if (
       !cookieToken ||
       typeof headerToken !== 'string' ||
-      cookieToken !== headerToken
+      cookieToken.length !== headerToken.length ||
+      !timingSafeEqual(Buffer.from(cookieToken), Buffer.from(headerToken))
     ) {
       throw new ForbiddenException('Invalid CSRF token.');
     }

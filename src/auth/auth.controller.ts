@@ -17,7 +17,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { LoginDTO } from './dto/login.dto';
+import { LoginDto } from './dto/login.dto';
 import type { Response } from 'express';
 import {
   ACCESS_TOKEN_COOKIE,
@@ -25,7 +25,7 @@ import {
   REFRESH_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE_OPTIONS,
 } from './auth.constants';
-import { RegisterDTO } from './dto/register.dto';
+import { RegisterDto } from './dto/register.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { Public } from './decorators/public.decorator';
 import { ForgotPasswordDTO } from './dto/forgot-password.dto';
@@ -38,8 +38,8 @@ import { randomUUID } from 'crypto';
 import { CsrfGuard } from './guards/csrf.guard';
 
 import type { AuthRequest } from './interfaces/auth-request.interface';
-import type { RefreshTokenResponse } from './interfaces/refresh-token-request.interface';
 import { VerifyEmailDTO } from './dto/verify-email.dto';
+import { ResendVerificationDto } from './dto/resend-verification.dto';
 import {
   CsrfResponseDto,
   AuthResponseDto,
@@ -72,7 +72,7 @@ export class AuthController {
 
     response.cookie('csrf_token', token, {
       httpOnly: false,
-      secure: process.env.NODE_ENV === 'production',
+      secure: process.env.COOKIE_SECURE !== 'false',
       sameSite: 'strict',
     });
 
@@ -92,7 +92,7 @@ export class AuthController {
     description:
       'Creates a new user account with the provided registration details. Protected by CSRF guard to prevent cross-site attacks.',
   })
-  @ApiBody({ type: RegisterDTO })
+  @ApiBody({ type: RegisterDto })
   @ApiResponse({
     status: 201,
     description: 'User registered successfully.',
@@ -106,7 +106,7 @@ export class AuthController {
     status: 409,
     description: 'User with this email already exists.',
   })
-  async register(@Body() registerDto: RegisterDTO) {
+  async register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
   }
 
@@ -122,7 +122,7 @@ export class AuthController {
     description:
       'Authenticates a user with credentials and sets access/refresh tokens as cookies. Rate limited to 5 attempts per minute.',
   })
-  @ApiBody({ type: LoginDTO })
+  @ApiBody({ type: LoginDto })
   @ApiResponse({
     status: 200,
     description: 'Login successful.',
@@ -137,7 +137,7 @@ export class AuthController {
     description: 'Too many login attempts. Rate limit exceeded.',
   })
   async login(
-    @Body() loginDto: LoginDTO,
+    @Body() loginDto: LoginDto,
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
@@ -224,7 +224,7 @@ export class AuthController {
   })
   logout(
     @Req() request: AuthRequest,
-    @Res({ passthrough: true }) response: RefreshTokenResponse,
+    @Res({ passthrough: true }) response: Response,
   ) {
     const refreshToken = request.cookies.refresh_token;
 
@@ -255,7 +255,8 @@ export class AuthController {
     description: 'Unauthorized. Valid access token required.',
   })
   me(@CurrentUser() user: User) {
-    return user;
+    const { password: _, tokenVersion: __, googleId: ___, githubId: ____, ...safeUser } = user as any;
+    return safeUser;
   }
 
   /////////////////////////////////////////////////////////////////
@@ -337,6 +338,31 @@ export class AuthController {
   })
   verifyEmail(@Body() dto: VerifyEmailDTO) {
     return this.authService.verifyEmail(dto.token);
+  }
+
+  /////////////////////////////////////////////////////////////////
+  //////////////// Resend Verification Email /////////////////////
+  /////////////////////////////////////////////////////////////////
+  @Public()
+  @Post('resend-verification')
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'Resend verification email',
+    description:
+      'Resends the verification email for an unverified account. Always returns success to prevent email enumeration.',
+  })
+  @ApiBody({ type: ResendVerificationDto })
+  @ApiResponse({
+    status: 200,
+    description: 'If an account exists and is unverified, a verification email has been sent.',
+    type: MessageResponseDto,
+  })
+  async resendVerification(@Body() dto: ResendVerificationDto) {
+    await this.authService.resendVerificationEmail(dto.email);
+
+    return {
+      message: 'If an account exists and is unverified, a verification email has been sent.',
+    };
   }
 
   /////////////////////////////////////////////////////////////////

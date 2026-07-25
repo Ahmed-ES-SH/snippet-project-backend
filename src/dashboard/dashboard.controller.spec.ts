@@ -4,7 +4,6 @@ import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
 import { DashboardQueryDto } from './dto/dashboard-query.dto';
 import { DashboardResponseDto } from './dto/dashboard-response.dto';
-import { SnippetVisibilityEnum } from '../snippet/enums/snippet-visibility.enum';
 
 //////////////////////////////////////////////////////////
 //////////////// Dashboard Controller Spec ////////////////
@@ -22,8 +21,6 @@ describe('DashboardController', () => {
   const mockDashboardResponse: DashboardResponseDto = {
     counts: {
       total: 10,
-      public: 5,
-      private: 5,
       favorite: 2,
     },
     languages: [
@@ -39,7 +36,6 @@ describe('DashboardController', () => {
         id: 's1',
         title: 'Snippet 1',
         language: 'TypeScript',
-        visibility: SnippetVisibilityEnum.PUBLIC,
         favorite: false,
         updatedAt: new Date('2026-07-18T10:00:00Z'),
         createdAt: new Date('2026-07-18T09:00:00Z'),
@@ -104,14 +100,12 @@ describe('DashboardController', () => {
       expect(result).toHaveProperty('tags');
       expect(result).toHaveProperty('recentActivity');
       expect(result.counts).toHaveProperty('total');
-      expect(result.counts).toHaveProperty('public');
-      expect(result.counts).toHaveProperty('private');
       expect(result.counts).toHaveProperty('favorite');
     });
 
     it('should return 200 with zero counts and empty arrays for user with no snippets', async () => {
       const emptyResponse: DashboardResponseDto = {
-        counts: { total: 0, public: 0, private: 0, favorite: 0 },
+        counts: { total: 0, favorite: 0 },
         languages: [],
         tags: [],
         recentActivity: [],
@@ -171,10 +165,6 @@ describe('DashboardController', () => {
             // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
             total: expect.any(Number),
             // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-            public: expect.any(Number),
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-            private: expect.any(Number),
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
             favorite: expect.any(Number),
           }),
           languages: expect.arrayContaining([
@@ -193,7 +183,6 @@ describe('DashboardController', () => {
             expect.objectContaining({
               id: expect.any(String),
               title: expect.any(String),
-              visibility: expect.any(String),
               favorite: expect.any(Boolean),
               updatedAt: expect.any(Date),
               createdAt: expect.any(Date),

@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-import { SnippetVisibilityEnum } from '../enums/snippet-visibility.enum';
 import { TagResponseDto } from './tag-response.dto';
 
 //////////////////////////////////////////////////////////
@@ -37,13 +36,6 @@ export class SnippetResponseDto {
     example: 'TypeScript',
   })
   language: string | null;
-
-  @ApiProperty({
-    description: 'Snippet visibility',
-    enum: SnippetVisibilityEnum,
-    example: SnippetVisibilityEnum.PRIVATE,
-  })
-  visibility: SnippetVisibilityEnum;
 
   @ApiProperty({
     description: 'Whether the snippet is a favorite',

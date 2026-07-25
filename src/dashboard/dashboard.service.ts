@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { Snippet } from '../snippet/entities/snippet.entity';
-import { SnippetVisibilityEnum } from '../snippet/enums/snippet-visibility.enum';
 import { DashboardQueryDto } from './dto/dashboard-query.dto';
 import { DashboardResponseDto } from './dto/dashboard-response.dto';
 import { DashboardCountsDto } from './dto/dashboard-counts.dto';
@@ -53,20 +52,14 @@ export class DashboardService {
   }
 
   private async getCounts(userId: string): Promise<DashboardCountsDto> {
-    const [total, publicCount, privateCount, favorite] = await Promise.all([
+    const [total, favorite] = await Promise.all([
       this.snippetRepository.count({ where: { ownerId: userId } }),
-      this.snippetRepository.count({
-        where: { ownerId: userId, visibility: SnippetVisibilityEnum.PUBLIC },
-      }),
-      this.snippetRepository.count({
-        where: { ownerId: userId, visibility: SnippetVisibilityEnum.PRIVATE },
-      }),
       this.snippetRepository.count({
         where: { ownerId: userId, favorite: true },
       }),
     ]);
 
-    return { total, public: publicCount, private: privateCount, favorite };
+    return { total, favorite };
   }
 
   private async getLanguages(
@@ -125,7 +118,6 @@ export class DashboardService {
         id: true,
         title: true,
         language: true,
-        visibility: true,
         favorite: true,
         updatedAt: true,
         createdAt: true,
@@ -136,7 +128,6 @@ export class DashboardService {
       id: snippet.id,
       title: snippet.title,
       language: snippet.language,
-      visibility: snippet.visibility,
       favorite: snippet.favorite,
       updatedAt: snippet.updatedAt,
       createdAt: snippet.createdAt,

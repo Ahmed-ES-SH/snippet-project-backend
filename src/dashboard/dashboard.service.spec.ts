@@ -4,7 +4,6 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DashboardService } from './dashboard.service';
 import { Snippet } from '../snippet/entities/snippet.entity';
 import { DashboardQueryDto } from './dto/dashboard-query.dto';
-import { SnippetVisibilityEnum } from '../snippet/enums/snippet-visibility.enum';
 
 //////////////////////////////////////////////////////////
 //////////////// Dashboard Service Spec ///////////////////
@@ -67,8 +66,6 @@ describe('DashboardService', () => {
     it('should return dashboard data with counts, languages, tags, and recent activity', async () => {
       mockSnippetRepository.count
         .mockResolvedValueOnce(10)
-        .mockResolvedValueOnce(5)
-        .mockResolvedValueOnce(5)
         .mockResolvedValueOnce(2);
 
       mockQueryBuilder.getRawMany
@@ -86,7 +83,6 @@ describe('DashboardService', () => {
           id: 's1',
           title: 'Snippet 1',
           language: 'TypeScript',
-          visibility: SnippetVisibilityEnum.PUBLIC,
           favorite: false,
           updatedAt: new Date('2026-07-18T10:00:00Z'),
           createdAt: new Date('2026-07-18T09:00:00Z'),
@@ -98,8 +94,6 @@ describe('DashboardService', () => {
       expect(result).toEqual({
         counts: {
           total: 10,
-          public: 5,
-          private: 5,
           favorite: 2,
         },
         languages: [
@@ -115,7 +109,6 @@ describe('DashboardService', () => {
             id: 's1',
             title: 'Snippet 1',
             language: 'TypeScript',
-            visibility: SnippetVisibilityEnum.PUBLIC,
             favorite: false,
             updatedAt: new Date('2026-07-18T10:00:00Z'),
             createdAt: new Date('2026-07-18T09:00:00Z'),
@@ -126,8 +119,6 @@ describe('DashboardService', () => {
 
     it('should return zero counts and empty arrays for user with no snippets', async () => {
       mockSnippetRepository.count
-        .mockResolvedValueOnce(0)
-        .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(0);
 
@@ -140,7 +131,7 @@ describe('DashboardService', () => {
       const result = await service.getDashboard(userId, defaultQuery);
 
       expect(result).toEqual({
-        counts: { total: 0, public: 0, private: 0, favorite: 0 },
+        counts: { total: 0, favorite: 0 },
         languages: [],
         tags: [],
         recentActivity: [],
@@ -156,8 +147,6 @@ describe('DashboardService', () => {
 
       mockSnippetRepository.count
         .mockResolvedValueOnce(2)
-        .mockResolvedValueOnce(1)
-        .mockResolvedValueOnce(1)
         .mockResolvedValueOnce(0);
 
       mockQueryBuilder.getRawMany
@@ -169,7 +158,6 @@ describe('DashboardService', () => {
           id: 's1',
           title: 'Snippet 1',
           language: 'TypeScript',
-          visibility: SnippetVisibilityEnum.PUBLIC,
           favorite: false,
           updatedAt: new Date('2026-07-18T10:00:00Z'),
           createdAt: new Date('2026-07-18T09:00:00Z'),
@@ -180,8 +168,6 @@ describe('DashboardService', () => {
 
       expect(result.counts).toEqual({
         total: 2,
-        public: 1,
-        private: 1,
         favorite: 0,
       });
       expect(result.languages).toHaveLength(1);

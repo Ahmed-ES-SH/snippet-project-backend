@@ -25,7 +25,11 @@ export class SessionService {
   // Creates a new session with a hashed refresh token.
   /////////////////////////////////////////////////////////////////
   async create(session: Partial<Session> & { ipAddress?: string; userAgent?: string }): Promise<Session> {
-    const hashedToken = this.hashToken(session.refreshToken!);
+    if (!session.refreshToken) {
+      throw new Error('Refresh token is required to create a session.');
+    }
+
+    const hashedToken = this.hashToken(session.refreshToken);
     const entity = this.sessionRepository.create({
       ...session,
       refreshToken: hashedToken,
@@ -86,6 +90,29 @@ export class SessionService {
       .where('"userId" = :userId', { userId })
       .execute()
       .then(() => undefined);
+  }
+
+  /////////////////////////////////////////////////////////////////
+  ////////////////////// Create Session With Cap /////////////////
+  /////////////////////////////////////////////////////////////////
+  // Creates a new session, evicting the oldest if the user
+  // already has maxSessions sessions (default 10).
+  /////////////////////////////////////////////////////////////////
+  async createWithCap(
+    session: Partial<Session> & { ipAddress?: string; userAgent?: string },
+    maxSessions = 10,
+  ): Promise<Session> {
+    if (!session.user?.id) {
+      throw new Error('User is required to create a session with cap.');
+    }
+
+    const sessions = await this.findUserSessions(session.user.id);
+
+    if (sessions.length >= maxSessions) {
+      await this.deleteOldestSession(session.user.id);
+    }
+
+    return this.create(session);
   }
 
   /////////////////////////////////////////////////////////////////

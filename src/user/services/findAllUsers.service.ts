@@ -1,8 +1,10 @@
+import { Injectable } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { FilterUsersDto } from '../dto/filter-users.dto';
 import { User } from '../entities/user.entity';
 import { UsersResponse } from '../interfaces/users-response.interface';
 
+@Injectable()
 export class FindAllUsersService {
   async findAll(
     filter: FilterUsersDto,

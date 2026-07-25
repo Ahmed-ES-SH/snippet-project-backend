@@ -6,7 +6,6 @@ import { UpdateSnippetService } from './update-snippet.service';
 import { Snippet } from '../entities/snippet.entity';
 import { ResolveTagsService } from './resolve-tags.service';
 import { UpdateSnippetDto } from '../dto/update-snippet.dto';
-import { SnippetVisibilityEnum } from '../enums/snippet-visibility.enum';
 
 //////////////////////////////////////////////////////////
 ////////////////// Update Snippet Service Spec //////////////
@@ -28,7 +27,6 @@ describe('UpdateSnippetService', () => {
     sourceCode: 'original code',
     description: 'original desc',
     language: 'typescript',
-    visibility: SnippetVisibilityEnum.PRIVATE,
     favorite: false,
     tags: [{ id: 'tag-1', name: 'existing-tag' }],
   };

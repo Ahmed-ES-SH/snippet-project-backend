@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcrypt';
 import { MailService } from '../../mail/mail.service';
 import { SessionService } from '../../session/session.service';
 import { UserService } from '../../user/user.service';
@@ -60,7 +61,7 @@ export class PasswordResetService {
       throw new BadRequestException('Reset token has already been used.');
     }
 
-    const isSamePassword = await require('bcrypt').compare(newPassword, user.password);
+    const isSamePassword = await bcrypt.compare(newPassword, user.password);
 
     if (isSamePassword) {
       throw new BadRequestException(

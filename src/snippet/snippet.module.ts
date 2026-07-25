@@ -26,15 +26,6 @@ import { SnippetLoggingInterceptor } from './interceptors/snippet-logging.interc
     SnippetOwnershipGuard,
     SnippetLoggingInterceptor,
   ],
-  exports: [
-    CreateSnippetService,
-    FindSnippetService,
-    UpdateSnippetService,
-    DeleteSnippetService,
-    ResolveTagsService,
-    TagCleanupService,
-    SnippetOwnershipGuard,
-    SnippetLoggingInterceptor,
-  ],
+  exports: [],
 })
 export class SnippetModule {}

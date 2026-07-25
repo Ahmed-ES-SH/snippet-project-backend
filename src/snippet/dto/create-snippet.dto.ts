@@ -1,15 +1,12 @@
 import {
   IsArray,
   IsBoolean,
-  IsEnum,
   IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-
-import { SnippetVisibilityEnum } from '../enums/snippet-visibility.enum';
 
 //////////////////////////////////////////////////////////
 ////////////////// Create Snippet DTO ////////////////////
@@ -55,15 +52,6 @@ export class CreateSnippetDto {
   @IsString()
   @MaxLength(100)
   language?: string;
-
-  @ApiPropertyOptional({
-    description: 'Snippet visibility',
-    enum: SnippetVisibilityEnum,
-    default: SnippetVisibilityEnum.PRIVATE,
-  })
-  @IsOptional()
-  @IsEnum(SnippetVisibilityEnum)
-  visibility?: SnippetVisibilityEnum;
 
   @ApiPropertyOptional({
     description: 'Whether the snippet is a favorite',

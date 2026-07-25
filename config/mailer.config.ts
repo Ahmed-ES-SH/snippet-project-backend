@@ -2,19 +2,25 @@ import { ConfigService } from '@nestjs/config';
 import { join } from 'path';
 import { EjsAdapter } from '@nestjs-modules/mailer/adapters/ejs.adapter';
 
+////////////////////////////////////////////////////////
+////////////////// Mailer Config ///////////////////////
+////////////////////////////////////////////////////////
+
 const MAILER_CONFIG = (config: ConfigService) => {
+  const port = config.getOrThrow<number>('MAIL_PORT');
+
   return {
     transport: {
-      host: config.get<string>('MAIL_HOST'),
-      port: config.get<number>('MAIL_PORT'),
-      secure: false,
+      host: config.getOrThrow<string>('MAIL_HOST'),
+      port,
+      secure: port === 465,
       auth: {
-        user: config.get<string>('MAIL_USER'),
-        pass: config.get<string>('MAIL_PASS'),
+        user: config.getOrThrow<string>('MAIL_USER'),
+        pass: config.getOrThrow<string>('MAIL_PASS'),
       },
     },
     defaults: {
-      from: config.get<string>('MAIL_FROM'),
+      from: config.getOrThrow<string>('MAIL_FROM'),
     },
     template: {
       dir: join(process.cwd(), 'src/mail/templates'),

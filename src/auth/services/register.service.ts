@@ -1,6 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { UserService } from '../../user/user.service';
-import { RegisterDTO } from '../dto/register.dto';
+import { RegisterDto } from '../dto/register.dto';
 import { EmailVerificationService } from './email-verification.service';
 
 @Injectable()
@@ -10,7 +10,7 @@ export class RegisterService {
     private readonly emailVerificationService: EmailVerificationService,
   ) {}
 
-  async register(registerDto: RegisterDTO) {
+  async register(registerDto: RegisterDto) {
     const { email, password, firstName, lastName, avatar } = registerDto;
 
     const existingUser = await this.userService.findByEmail(email);

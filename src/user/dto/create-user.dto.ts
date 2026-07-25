@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, MinLength, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsString, MinLength, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateUserDto {
@@ -49,11 +49,14 @@ export class CreateUserDto {
     example: false,
     default: false,
   })
+  @IsOptional()
+  @IsBoolean()
   emailVerified?: boolean;
 
   @ApiPropertyOptional({
     description: 'Timestamp when the email was verified',
     example: '2025-01-15T10:30:00.000Z',
   })
-  emailVerifiedAt?: Date;
+  @IsOptional()
+  emailVerifiedAt?: Date | null;
 }

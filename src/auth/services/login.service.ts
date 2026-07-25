@@ -1,9 +1,17 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { LoginDTO } from '../dto/login.dto';
+import { LoginDto } from '../dto/login.dto';
 import { UserService } from '../../user/user.service';
 import { SessionService } from '../../session/session.service';
 import { TokenService } from './token.service';
+
+////////////////////////////////////////////////////////
+//////////////////// Login Service /////////////////////
+////////////////////////////////////////////////////////
+// Handles password-based user authentication. Validates
+// credentials, checks account status, generates tokens,
+// and creates a session with a 10-session cap.
+////////////////////////////////////////////////////////
 
 @Injectable()
 export class LoginService {
@@ -13,8 +21,15 @@ export class LoginService {
     private readonly sessionService: SessionService,
   ) {}
 
+  /////////////////////////////////////////////////////////////////
+  ////////////////////// Login User ///////////////////////////////
+  /////////////////////////////////////////////////////////////////
+  // Authenticates a user by email and password. Validates that
+  // the account is active and the email is verified. Returns
+  // the user (without password) and a token pair.
+  /////////////////////////////////////////////////////////////////
   async login(
-    loginDto: LoginDTO,
+    loginDto: LoginDto,
     ipAddress?: string,
     userAgent?: string,
   ) {
@@ -43,15 +58,10 @@ export class LoginService {
     const tokens = this.tokenService.generateTokens({
       sub: user.id,
       email: user.email,
+      tokenVersion: user.tokenVersion,
     });
 
-    const sessions = await this.sessionService.findUserSessions(user.id);
-
-    if (sessions.length >= 10) {
-      await this.sessionService.deleteOldestSession(user.id);
-    }
-
-    await this.sessionService.create({
+    await this.sessionService.createWithCap({
       user,
       refreshToken: tokens.refreshToken,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
@@ -59,8 +69,10 @@ export class LoginService {
       userAgent,
     });
 
+    const { password: _, ...safeUser } = user as any;
+
     return {
-      user,
+      user: safeUser,
       tokens,
     };
   }
