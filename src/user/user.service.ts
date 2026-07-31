@@ -40,6 +40,7 @@ export class UserService {
       .createQueryBuilder('user')
       .addSelect('user.password')
       .where('user.email = :email', { email })
+      .andWhere('user.deletedAt IS NULL')
       .getOne();
   }
 
@@ -66,6 +67,17 @@ export class UserService {
 
     await this.userRepository.update(id, updateData);
     return this.findOne(id);
+  }
+
+  async updateLoginAttempts(
+    id: string,
+    failedLoginAttempts: number,
+    lockedUntil: Date | null,
+  ): Promise<void> {
+    await this.userRepository.update(id, {
+      failedLoginAttempts,
+      lockedUntil,
+    });
   }
 
   async remove(id: string): Promise<void> {

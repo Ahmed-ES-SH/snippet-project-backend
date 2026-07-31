@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class LoginDto {
@@ -16,4 +16,7 @@ export class LoginDto {
   })
   @IsNotEmpty()
   password: string;
+
+  @IsOptional()
+  persist: boolean;
 }

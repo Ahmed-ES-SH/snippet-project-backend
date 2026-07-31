@@ -166,9 +166,8 @@ export class SnippetController {
   //////////////// PATCH /snippets/:id /////////////////////
   //////////////////////////////////////////////////////////
 
-  @UseGuards(CsrfGuard)
   @Patch(':id')
-  @UseGuards(SnippetOwnershipGuard)
+  @UseGuards(CsrfGuard, SnippetOwnershipGuard)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Update snippet',
@@ -209,9 +208,8 @@ export class SnippetController {
   //////////////// DELETE /snippets/:id ////////////////////
   //////////////////////////////////////////////////////////
 
-  @UseGuards(CsrfGuard)
   @Delete(':id')
-  @UseGuards(SnippetOwnershipGuard)
+  @UseGuards(CsrfGuard, SnippetOwnershipGuard)
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({

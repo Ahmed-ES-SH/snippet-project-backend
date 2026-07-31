@@ -14,9 +14,9 @@ import {
   ApiResponse,
   ApiBody,
   ApiCookieAuth,
-  ApiQuery,
 } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
+import { ConfigService } from '@nestjs/config';
 import { LoginDto } from './dto/login.dto';
 import type { Response } from 'express';
 import {
@@ -24,6 +24,8 @@ import {
   ACCESS_TOKEN_COOKIE_OPTIONS,
   REFRESH_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE_OPTIONS,
+  CSRF_TOKEN_COOKIE,
+  CSRF_TOKEN_COOKIE_OPTIONS,
 } from './auth.constants';
 import { RegisterDto } from './dto/register.dto';
 import { AuthGuard } from '@nestjs/passport';
@@ -50,7 +52,10 @@ import {
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly configService: ConfigService,
+  ) {}
 
   /////////////////////////////////////////////////////////////////
   ////////////////////// Generate CSRF Token /////////////////////
@@ -70,11 +75,7 @@ export class AuthController {
   getCsrfToken(@Res({ passthrough: true }) response: Response) {
     const token = randomUUID();
 
-    response.cookie('csrf_token', token, {
-      httpOnly: false,
-      secure: process.env.COOKIE_SECURE !== 'false',
-      sameSite: 'strict',
-    });
+    response.cookie(CSRF_TOKEN_COOKIE, token, CSRF_TOKEN_COOKIE_OPTIONS);
 
     return {
       csrfToken: token,
@@ -85,6 +86,7 @@ export class AuthController {
   ////////////////////// Register User ///////////////////////////
   /////////////////////////////////////////////////////////////////
   @UseGuards(CsrfGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Public()
   @Post('register')
   @ApiOperation({
@@ -96,7 +98,7 @@ export class AuthController {
   @ApiResponse({
     status: 201,
     description: 'User registered successfully.',
-    type: UserResponseDto,
+    type: MessageResponseDto,
   })
   @ApiResponse({
     status: 400,
@@ -105,6 +107,10 @@ export class AuthController {
   @ApiResponse({
     status: 409,
     description: 'User with this email already exists.',
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'Rate limit exceeded. Maximum 10 requests per minute.',
   })
   async register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
@@ -131,6 +137,10 @@ export class AuthController {
   @ApiResponse({
     status: 401,
     description: 'Invalid credentials.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Email is not verified.',
   })
   @ApiResponse({
     status: 429,
@@ -255,13 +265,13 @@ export class AuthController {
     description: 'Unauthorized. Valid access token required.',
   })
   me(@CurrentUser() user: User) {
-    const { password: _, tokenVersion: __, googleId: ___, githubId: ____, ...safeUser } = user as any;
-    return safeUser;
+    return user;
   }
 
   /////////////////////////////////////////////////////////////////
   ////////////////////// Forgot Password /////////////////////////
   /////////////////////////////////////////////////////////////////
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Public()
   @Post('forgot-password')
   @ApiOperation({
@@ -336,7 +346,7 @@ export class AuthController {
     status: 400,
     description: 'Invalid or expired token.',
   })
-  verifyEmail(@Body() dto: VerifyEmailDTO) {
+  async verifyEmail(@Body() dto: VerifyEmailDTO) {
     return this.authService.verifyEmail(dto.token);
   }
 
@@ -348,21 +358,28 @@ export class AuthController {
   @Throttle({ default: { limit: 3, ttl: 60000 } })
   @ApiOperation({
     summary: 'Resend verification email',
-    description:
-      'Resends the verification email for an unverified account. Always returns success to prevent email enumeration.',
+    description: 'Resends the verification email for an unverified account.',
   })
   @ApiBody({ type: ResendVerificationDto })
   @ApiResponse({
     status: 200,
-    description: 'If an account exists and is unverified, a verification email has been sent.',
+    description: 'Verification email has been sent.',
     type: MessageResponseDto,
   })
+  @ApiResponse({
+    status: 404,
+    description: 'User not found.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Email is already verified.',
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'Rate limit exceeded. Maximum 3 requests per minute.',
+  })
   async resendVerification(@Body() dto: ResendVerificationDto) {
-    await this.authService.resendVerificationEmail(dto.email);
-
-    return {
-      message: 'If an account exists and is unverified, a verification email has been sent.',
-    };
+    return this.authService.resendVerificationEmail(dto.email);
   }
 
   /////////////////////////////////////////////////////////////////
@@ -403,16 +420,17 @@ export class AuthController {
     request: Request & {
       user: OAuthLoginResult;
     },
-    @Res({ passthrough: true }) response: Response,
+    @Res() response: Response,
   ) {
-    const { user, tokens } = request.user;
+    const { tokens } = request.user;
 
     this.setAuthCookies(response, tokens.accessToken, tokens.refreshToken);
 
-    return {
-      message: 'Login successful.',
-      user,
-    };
+    const frontendUrl = this.configService.get<string>(
+      'FRONTEND_URL',
+      'http://localhost:3000',
+    );
+    response.redirect(`${frontendUrl}/auth/callback`);
   }
 
   /////////////////////////////////////////////////////////////////
@@ -453,16 +471,17 @@ export class AuthController {
     request: Request & {
       user: OAuthLoginResult;
     },
-    @Res({ passthrough: true }) response: Response,
+    @Res() response: Response,
   ) {
-    const { user, tokens } = request.user;
+    const { tokens } = request.user;
 
     this.setAuthCookies(response, tokens.accessToken, tokens.refreshToken);
 
-    return {
-      message: 'Login successful.',
-      user,
-    };
+    const frontendUrl = this.configService.get<string>(
+      'FRONTEND_URL',
+      'http://localhost:3000',
+    );
+    response.redirect(`${frontendUrl}/auth/callback`);
   }
 
   /////////////////////////////////////////////////////////////////

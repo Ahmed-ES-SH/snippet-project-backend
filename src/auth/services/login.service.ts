@@ -1,4 +1,9 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { LoginDto } from '../dto/login.dto';
 import { UserService } from '../../user/user.service';
@@ -28,11 +33,7 @@ export class LoginService {
   // the account is active and the email is verified. Returns
   // the user (without password) and a token pair.
   /////////////////////////////////////////////////////////////////
-  async login(
-    loginDto: LoginDto,
-    ipAddress?: string,
-    userAgent?: string,
-  ) {
+  async login(loginDto: LoginDto, ipAddress?: string, userAgent?: string) {
     const { email, password } = loginDto;
 
     const user = await this.userService.findByEmail(email);
@@ -41,18 +42,50 @@ export class LoginService {
       throw new UnauthorizedException('Invalid credentials.');
     }
 
+    // Account-level brute-force protection
+    if (
+      user.failedLoginAttempts >= 5 &&
+      user.lockedUntil &&
+      user.lockedUntil > new Date()
+    ) {
+      throw new UnauthorizedException(
+        'Account temporarily locked. Try again later.',
+      );
+    }
+
     const passwordMatches = await bcrypt.compare(password, user.password);
 
     if (!passwordMatches) {
-      throw new UnauthorizedException('Invalid credentials.');
+      const failedAttempts = (user.failedLoginAttempts || 0) + 1;
+      const lockUntil =
+        failedAttempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
+      await this.userService.updateLoginAttempts(
+        user.id,
+        failedAttempts,
+        lockUntil,
+      );
+      throw new UnauthorizedException({
+        statusCode: 401,
+        message: 'Invalid credentials',
+        code: 'INVALID_CREDENTIALS',
+      });
+    }
+
+    // Reset failed attempts on successful login
+    if (user.failedLoginAttempts > 0 || user.lockedUntil) {
+      await this.userService.updateLoginAttempts(user.id, 0, null);
     }
 
     if (!user.isActive) {
-      throw new UnauthorizedException('Account is disabled.');
+      throw new ForbiddenException('Account is disabled.'); // 403
     }
 
     if (!user.emailVerified) {
-      throw new UnauthorizedException('Email is not verified.');
+      throw new ConflictException({
+        statusCode: 409,
+        message: 'Email is not verified.',
+        code: 'EMAIL_NOT_VERIFIED',
+      });
     }
 
     const tokens = this.tokenService.generateTokens({
@@ -69,10 +102,8 @@ export class LoginService {
       userAgent,
     });
 
-    const { password: _, ...safeUser } = user as any;
-
     return {
-      user: safeUser,
+      user,
       tokens,
     };
   }

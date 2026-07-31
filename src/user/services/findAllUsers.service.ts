@@ -25,6 +25,8 @@ export class FindAllUsersService {
 
     const query = userRepository.createQueryBuilder('user');
 
+    query.andWhere('user.deletedAt IS NULL');
+
     if (search) {
       query.andWhere(
         '(user.firstName ILIKE :search OR user.lastName ILIKE :search)',

@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsEmail,
   IsOptional,
   IsString,
@@ -74,4 +75,18 @@ export class RegisterDto {
     require_protocol: true,
   })
   avatar?: string;
+
+  @ApiProperty({
+    description: 'User confirmPassword',
+    example: 'same password value',
+    minLength: 8,
+    maxLength: 128,
+  })
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  confirmPassword: string;
+
+  @IsBoolean()
+  terms: boolean;
 }

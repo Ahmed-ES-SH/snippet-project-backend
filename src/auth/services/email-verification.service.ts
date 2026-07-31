@@ -1,9 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JsonWebTokenError, TokenExpiredError } from '@nestjs/jwt';
 import { MailService } from '../../mail/mail.service';
 import { User } from '../../user/entities/user.entity';
 import { UserService } from '../../user/user.service';
-import { TokenService } from './token.service';
+import { JwtPayload, TokenService } from './token.service';
 
 ///////////////////////////////////////////////////////////////////
 ////////////////////// Email Verification Service ////////////////
@@ -32,7 +37,7 @@ export class EmailVerificationService {
     });
 
     const frontendURL = this.configService.getOrThrow<string>('FRONTEND_URL');
-    const verificationUrl = `${frontendURL}/api/v1/auth/verify-email?token=${token}`;
+    const verificationUrl = `${frontendURL}/verify-email?token=${token}&email=${user.email}`;
 
     await this.mailService.sendVerificationEmail(
       user.email,
@@ -45,14 +50,34 @@ export class EmailVerificationService {
   ///////////// Resend Verification Email //////////////////
   //////////////////////////////////////////////////////////
 
-  async resendVerificationEmail(email: string): Promise<void> {
+  async resendVerificationEmail(
+    email: string,
+  ): Promise<{ statusCode: number; message: string; code: string }> {
     const user = await this.userService.findByEmail(email);
 
-    if (!user || user.emailVerified) {
-      return;
+    if (!user) {
+      throw new NotFoundException({
+        statusCode: 404,
+        message: 'User not found.',
+        code: 'USER_NOT_FOUND',
+      });
+    }
+
+    if (user.emailVerified) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'Email is already verified.',
+        code: 'EMAIL_ALREADY_VERIFIED',
+      });
     }
 
     await this.sendVerificationEmail(user);
+
+    return {
+      statusCode: 200,
+      message: 'Verification email has been sent.',
+      code: 'RESEND_VERIFICATION_SUCCESS',
+    };
   }
 
   //////////////////////////////////////////////////////////
@@ -60,17 +85,45 @@ export class EmailVerificationService {
   //////////////////////////////////////////////////////////
 
   async verifyEmail(token: string) {
-    const payload = this.tokenService.verifyEmailVerificationToken(token);
+    let payload: JwtPayload;
+
+    try {
+      payload = this.tokenService.verifyEmailVerificationToken(token);
+    } catch (error) {
+      if (error instanceof TokenExpiredError) {
+        throw new BadRequestException({
+          statusCode: 400,
+          message: 'Verification token has expired.',
+          code: 'EXPIRED_VERIFICATION_TOKEN',
+        });
+      }
+
+      if (error instanceof JsonWebTokenError) {
+        throw new BadRequestException({
+          statusCode: 400,
+          message: 'Invalid verification token.',
+          code: 'INVALID_VERIFICATION_TOKEN',
+        });
+      }
+
+      throw error;
+    }
 
     const user = await this.userService.findOne(payload.sub);
 
     if (!user) {
-      throw new NotFoundException('User not found.');
+      throw new NotFoundException({
+        statusCode: 404,
+        message: 'User not found.',
+        code: 'USER_NOT_FOUND',
+      });
     }
 
     if (user.emailVerified) {
       return {
+        statusCode: 200,
         message: 'Email already verified.',
+        code: 'EMAIL_ALREADY_VERIFIED',
       };
     }
 
@@ -80,7 +133,9 @@ export class EmailVerificationService {
     });
 
     return {
+      statusCode: 200,
       message: 'Email verified successfully.',
+      code: 'VERIFY_EMAIL_SUCCESS',
     };
   }
 }

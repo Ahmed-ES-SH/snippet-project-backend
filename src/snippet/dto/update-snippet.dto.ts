@@ -6,6 +6,7 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 //////////////////////////////////////////////////////////
@@ -53,6 +54,7 @@ export class UpdateSnippetDto {
   @IsOptional()
   @IsString()
   @MaxLength(100)
+  @Transform(({ value }) => value?.trim().toLowerCase())
   language?: string;
 
   @ApiPropertyOptional({

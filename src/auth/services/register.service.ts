@@ -17,8 +17,10 @@ export class RegisterService {
 
     if (existingUser) {
       throw new ConflictException({
+        statusCode: 409,
         message: 'Registration failed.',
         error: 'Email is already registered.',
+        code: 'EMAIL_ALREADY_EXISTS',
       });
     }
 
@@ -33,7 +35,9 @@ export class RegisterService {
     await this.emailVerificationService.sendVerificationEmail(user);
 
     return {
+      statusCode: 201,
       message: 'Registration successful. Please verify your email.',
+      code: 'REGISTRATION_SUCCESS',
     };
   }
 }

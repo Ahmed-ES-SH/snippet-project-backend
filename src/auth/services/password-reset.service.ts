@@ -54,10 +54,15 @@ export class PasswordResetService {
     }
 
     if (!user.password) {
-      throw new BadRequestException('This account does not use password login.');
+      throw new BadRequestException(
+        'This account does not use password login.',
+      );
     }
 
-    if (payload.tokenVersion !== undefined && payload.tokenVersion !== user.tokenVersion) {
+    if (
+      payload.tokenVersion !== undefined &&
+      payload.tokenVersion !== user.tokenVersion
+    ) {
       throw new BadRequestException('Reset token has already been used.');
     }
 

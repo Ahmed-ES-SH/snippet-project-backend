@@ -58,6 +58,12 @@ export class OAuthService {
           );
         }
 
+        if (!user.emailVerified) {
+          throw new UnauthorizedException(
+            'An account with this email exists but is not verified. Please verify it before linking a social login.',
+          );
+        }
+
         await this.userService.update(user.id, {
           [`${profile.provider}Id`]: profile.providerId,
         });
@@ -91,10 +97,8 @@ export class OAuthService {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
-    const { password: _, ...safeUser } = user as any;
-
     return {
-      user: safeUser,
+      user,
       tokens,
     };
   }

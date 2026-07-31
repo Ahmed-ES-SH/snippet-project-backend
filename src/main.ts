@@ -116,7 +116,9 @@ Obtain a CSRF token via \`GET /api/v1/auth/csrf\` and include it in the \`X-CSRF
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);
 
-  SwaggerModule.setup('api/v1/docs', app, documentFactory);
+  if (configService.get<string>('NODE_ENV') !== 'production') {
+    SwaggerModule.setup('api/v1/docs', app, documentFactory);
+  }
 
   //////////////////////////////////////////////////////////
   ////////////////////// Start App /////////////////////////

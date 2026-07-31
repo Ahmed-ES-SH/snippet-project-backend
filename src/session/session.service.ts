@@ -24,7 +24,9 @@ export class SessionService {
   /////////////////////////////////////////////////////////////////
   // Creates a new session with a hashed refresh token.
   /////////////////////////////////////////////////////////////////
-  async create(session: Partial<Session> & { ipAddress?: string; userAgent?: string }): Promise<Session> {
+  async create(
+    session: Partial<Session> & { ipAddress?: string; userAgent?: string },
+  ): Promise<Session> {
     if (!session.refreshToken) {
       throw new Error('Refresh token is required to create a session.');
     }

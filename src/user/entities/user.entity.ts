@@ -72,6 +72,21 @@ export class User {
   })
   isActive: boolean;
 
+  @Exclude()
+  @Column({
+    type: 'int',
+    default: 0,
+  })
+  failedLoginAttempts: number;
+
+  @Exclude()
+  @Column({
+    type: 'timestamptz',
+    nullable: true,
+  })
+  lockedUntil: Date | null;
+
+  @Exclude()
   @Column({
     type: 'int',
     default: 0,
@@ -84,6 +99,7 @@ export class User {
   })
   emailVerifiedAt: Date | null;
 
+  @Exclude()
   @Index({ unique: true })
   @Column({
     type: 'varchar',
@@ -92,6 +108,7 @@ export class User {
   })
   googleId: string | null;
 
+  @Exclude()
   @Index({ unique: true })
   @Column({
     type: 'varchar',
@@ -110,6 +127,7 @@ export class User {
   })
   updatedAt: Date;
 
+  @Exclude()
   @DeleteDateColumn({
     type: 'timestamptz',
     nullable: true,

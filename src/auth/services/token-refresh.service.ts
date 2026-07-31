@@ -32,6 +32,9 @@ export class TokenRefreshService {
     const session = await this.sessionService.findByRefreshToken(refreshToken);
 
     if (!session) {
+      // Could be a reused/rotated-out token — treat as compromise.
+      // Revoke all sessions for this user defensively.
+      await this.sessionService.deleteUserSessions(payload.sub);
       throw new UnauthorizedException('Invalid refresh token.');
     }
 

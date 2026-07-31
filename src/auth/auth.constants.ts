@@ -27,3 +27,11 @@ export const REFRESH_TOKEN_COOKIE_OPTIONS: CookieOptions = {
   path: '/',
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
+
+export const CSRF_TOKEN_COOKIE = 'csrf_token';
+export const CSRF_TOKEN_COOKIE_OPTIONS: CookieOptions = {
+  httpOnly: false,
+  secure: COOKIE_SECURE,
+  sameSite: 'strict',
+  path: '/',
+};
